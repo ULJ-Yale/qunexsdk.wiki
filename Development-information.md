@@ -28,7 +28,7 @@ Whenever you make a change to the code it should be reflected in the versioning 
 
 # Git Basics
 
-We use git to manage the QuNex codebase, below are the some basic Git guidelines. If you are unfamiliar with Git you should catch up by reading or watching some Git tutorials (e.g. [https://git-scm.com/docs/gittutorial](https://git-scm.com/docs/gittutorial)). Details about how we facilitate Git can be found on the [DevOps Wiki page](../General/DevOps).
+We use git to manage the QuNex codebase, below are the some basic Git guidelines. If you are unfamiliar with Git you should catch up by reading or watching some Git tutorials (e.g. [https://git-scm.com/docs/gittutorial](https://git-scm.com/docs/gittutorial)). Details about how we facilitate Git can be found on the [DevOps Wiki page](DevOps-model).
 
 ## Pulling the code
 
@@ -67,7 +67,7 @@ git commit -a -m "<commit message>"
 
 when you want to commit all the changes in the working directory.
 
-Be sure to write succinct and informative commit messages. Make atomic commits, meaning, if you made unrelated changes to the code, commit each of the changes separately. See the [Writing Commit Messages Wiki page](../General/WritingCommitMessages)
+Be sure to write succinct and informative commit messages. Make atomic commits, meaning, if you made unrelated changes to the code, commit each of the changes separately. See the [Writing Commit Messages Wiki page](WritingCommitMessages)
 
 ## Pushing the changes
 

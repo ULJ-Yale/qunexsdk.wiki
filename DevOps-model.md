@@ -15,7 +15,7 @@ This branching model defines five types of branches (the master branch, the deve
 
 The figure below illustrates the QuNex Git branching model:
 
-![QuNexDevOps.png](../Images/QuNexDevOps.png)
+![QuNexDevOps.png](/Images/QuNexDevOps.png)
 
 ## a) The master branch
 

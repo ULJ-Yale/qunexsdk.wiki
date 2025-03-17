@@ -2,7 +2,7 @@ The QuNex container framework supports both Apptainer (previously Singularity) a
 
 # QuNex container versioning
 
-Just like the QuNex suite, the QuNex container uses the semantic versioning: MAJOR.MINOR.PATCH (see [(link)](../General/DevInformation) for details). The QuNex container version tag should match the version tag of the QuNex suite incorporated in the container. If QuNex container code changes while the QuNex suite code remains the same (e.g. the HCP pipelines or FSL included in the container is upgraded) then a letter is appended to the QuNex container tag, for example the tag `0.61.9` becomes `0.61.9a`. With the release of the next QuNex suite version (e.g. `0.61.10`) the appended letter is removed and the container is again tagged with the same tag as the suite.
+Just like the QuNex suite, the QuNex container uses the semantic versioning: MAJOR.MINOR.PATCH (see [(link)](Development-information) for details). The QuNex container version tag should match the version tag of the QuNex suite incorporated in the container. If QuNex container code changes while the QuNex suite code remains the same (e.g. the HCP pipelines or FSL included in the container is upgraded) then a letter is appended to the QuNex container tag, for example the tag `0.61.9` becomes `0.61.9a`. With the release of the next QuNex suite version (e.g. `0.61.10`) the appended letter is removed and the container is again tagged with the same tag as the suite.
 
 # Docker container build & tag on the dev server
 
