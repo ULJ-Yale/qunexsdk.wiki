@@ -10,8 +10,8 @@ QuNex SDK is a separate set of tools provided as a Git repository created to sup
 
 QuNex suite and its SDK are developed and maintained by the:
 
-* [Anticevic Lab, Yale University](http://anticeviclab.yale.edu/),
-* [Mind and Brain Lab, University of Ljubljana](http://psy.ff.uni-lj.si/mblab/en).
+* [Cho Lab, Yale University](https://medicine.yale.edu/lab/cho)
+* [Mind and Brain Lab, University of Ljubljana](http://psy.ff.uni-lj.si/mblab/en)
 
 ## QuNex development
 
