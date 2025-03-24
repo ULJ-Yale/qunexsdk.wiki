@@ -41,6 +41,9 @@ Information for QuNex developers is provided in the following sections:
 * [Configure rclone](Configure-rclone)
   Configure rclone for QuNex data sharing.
 
+* [Sharepoint data sharing](Sharepoint-Data-Sharing)
+  Instructions for sharing data using the Qunex Sharepoint site.
+
 ## QuNex support servers
 
 Information about deploying servers to support QuNex infrastructure:
