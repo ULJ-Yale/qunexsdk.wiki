@@ -57,7 +57,7 @@ mv qunex_suite-${TAG}.sif ${QX_CONTAINERS}/qunex_suite-${TAG}.sif
 This step is usually executed after acceptance test on the container image show no reasons for concern.
 
 Prerequisites: 
-* rclone installed and Sharepoint remote configured. See page (insert page)
+* rclone installed and Sharepoint remote configured. See page [Configure rclone](https://github.com/ULJ-Yale/qunexsdk/wiki/Configure-rclone)
 
 To upload the sif image to Sharepoint:
 
