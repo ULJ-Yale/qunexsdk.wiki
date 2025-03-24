@@ -38,6 +38,8 @@ Information for QuNex developers is provided in the following sections:
 * [Writing QuNex tutorials](Writing-QuNex-Tutorials)
   Template on how to write QuNex tutorials.
 
+* [Configure rclone for QuNex data sharing](Configure rclone)
+
 ## QuNex support servers
 
 Information about deploying servers to support QuNex infrastructure:
