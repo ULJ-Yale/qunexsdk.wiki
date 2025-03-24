@@ -21,7 +21,7 @@ docker login docker.io
 docker push docker.io/qunex/qunex_suite:${TAG}
 ```
 
-# Apptainer container build on Grace
+# Singularity / Apptainer container build on Grace
 
 Due to faster building speed, we usually do this on Grace, but this could be executed on the development server as well. After the image is built, the next step is usually its acceptance testing.
 
@@ -52,56 +52,18 @@ mv qunex_suite-${TAG}.sif ${QX_CONTAINERS}/qunex_suite-${TAG}.sif
 # -- At this point we usually AT the container, before publishing it.
 ```
 
-# Push the Apptainer image to the GitLab repository
-
-TODO: fix this when new location is set
+# Push the Singularity / Apptainer image to Sharepoint QuNex site
 
 This step is usually executed after acceptance test on the container image show no reasons for concern.
 
+Prerequisites: 
+* rclone installed and Sharepoint remote configured. See page (insert page)
+
+To upload the sif image to Sharepoint:
+
 ``` bash
-# -- Log in to Grace
-ssh <netID>@grace.hpc.yale.edu
-
-# -- Switch to the compute node
-srun --pty -p day -C cascadelake -c40 --mem=128GB -t8:00:00 bash
-
-# -- Load git lfs and newer git
-module load git-lfs/3.2.0
-git lfs install
-module load git/2.30.0-GCCcore-10.2.0-nodocs
-
-# -- Go to scratch
-SCRATCH_DIR=/home/`whoami`/palmer_scratch
-cd ${SCRATCH_DIR}
-
-# -- Clone the repository
-git lfs clone git@gitlab.qunex.yale.edu:qunex/qunexcontainer.git
-# use git lfs clone git@gitlab.qunex.yale.edu:qunexdev/qunexcontainer_dev.git for dev repository
-
-# -- Go to the repository
-cd qunexcontainer
-
-# -- Increase the activitytimeout
-git config --local lfs.activitytimeout 900
-
-# -- Remove history and push
-git checkout --orphan tmp-master
-git branch -D master
-git branch -m master
-rm *.sif
-git add -A
-git commit -m "Removed the old container"
-git push -f origin master
-
-# -- Add the container
-TAG=<QuNex version tag>
-cp ${QX_CONTAINERS}/qunex_suite-${TAG}.sif .
-git add -A
-git commit -m "Updated the container version"
-git push -f origin master
+rclone copy --progress qunex_suite-1.1.1.sif Qunex_Sharepoint:Container
 ```
-
-Git repository will become really big in size because it keeps some history, to clean this up, go to the repository on `GitLab -> Settings -> General -> Advanced -> Run housekeeping and Prune unreachable objects`.
 
 # Docker container build & tag a legacy version
 
