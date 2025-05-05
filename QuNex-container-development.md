@@ -21,9 +21,23 @@ docker login docker.io
 docker push docker.io/qunex/qunex_suite:${TAG}
 ```
 
-# Singularity / Apptainer container build on Grace
+# Singularity / Apptainer container build
 
-Due to faster building speed, we usually do this on Grace, but this could be executed on the development server as well. After the image is built, the next step is usually its acceptance testing.
+General:
+
+``` bash
+# -- Set tag
+TAG=<QuNex version tag>
+
+# -- Set Docker username
+export APPTAINER_DOCKER_USERNAME=qunex
+export APPTAINER_DOCKER_PASSWORD=<QuNex docker password>
+apptainer build --docker-login qunex_suite-${TAG}.sif docker://qunex/qunex_suite:${TAG}
+
+# -- Move to Apptainer (Singularity) folder
+```
+
+On Grace:
 
 ``` bash
 # -- Log in to Grace
@@ -50,19 +64,6 @@ apptainer build --docker-login qunex_suite-${TAG}.sif docker://qunex/qunex_suite
 mv qunex_suite-${TAG}.sif ${QX_CONTAINERS}/qunex_suite-${TAG}.sif
 
 # -- At this point we usually AT the container, before publishing it.
-```
-
-# Push the Singularity / Apptainer image to Sharepoint QuNex site
-
-This step is usually executed after acceptance test on the container image show no reasons for concern.
-
-Prerequisites: 
-* rclone installed and Sharepoint remote configured. See page [Configure rclone](Configure-rclone).
-
-To upload the sif image to Sharepoint:
-
-``` bash
-rclone copy --progress qunex_suite-1.1.1.sif Qunex_Sharepoint:Container
 ```
 
 # Docker container build & tag a legacy version
