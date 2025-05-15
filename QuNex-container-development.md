@@ -32,6 +32,7 @@ export APPTAINER_DOCKER_PASSWORD=<QuNex docker password>
 apptainer build --docker-login qunex_suite-${TAG}.sif docker://qunex/qunex_suite:${TAG}
 
 # -- Move to Apptainer (Singularity) folder
+mv qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-${TAG}.sif
 ```
 
 On Grace:
