@@ -35,7 +35,7 @@ mv qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-${TAG}.sif
 ```
 
 Using local Docker registry:
-```
+``` bash
 # -- Set tag
 TAG=<QuNex version tag>
 
