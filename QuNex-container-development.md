@@ -34,6 +34,19 @@ apptainer build --docker-login qunex_suite-${TAG}.sif docker://qunex/qunex_suite
 mv qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-${TAG}.sif
 ```
 
+Using local Docker registry:
+```
+# -- Set tag
+TAG=<QuNex version tag>
+
+# -- Save docker image to a local file
+docker save qunex/qunex_suite:${TAG} -o qunex_suite-${TAG}.tar
+
+# -- Build sif
+apptainer build qunex_suite-${TAG}.sif docker-archive://qunex_suite-${TAG}.tar
+```
+
+
 On Grace:
 
 ``` bash
