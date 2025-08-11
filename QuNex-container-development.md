@@ -46,6 +46,9 @@ apptainer build qunex_suite-${TAG}.sif docker-archive://qunex_suite-${TAG}.tar
 
 # -- Move to Apptainer (Singularity) folder
 mv qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-${TAG}.sif
+
+# -- Remove the local tar
+rm qunex_suite-${TAG}.tar
 ```
 
 ---
