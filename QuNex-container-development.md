@@ -43,8 +43,12 @@ docker save qunex/qunex_suite:${TAG} -o qunex_suite-${TAG}.tar
 
 # -- Build sif
 apptainer build qunex_suite-${TAG}.sif docker-archive://qunex_suite-${TAG}.tar
+
+# -- Move to Apptainer (Singularity) folder
+mv qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-${TAG}.sif
 ```
 
+---
 
 On Grace:
 
