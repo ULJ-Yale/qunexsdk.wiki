@@ -16,6 +16,9 @@ docker login docker.io
 
 # -- Push the version
 docker push docker.io/qunex/qunex_suite:${TAG}
+
+# -- Tag as latest
+docker tag docker.io/qunex/qunex_suite:${TAG} docker.io/qunex/qunex_suite:latest
 ```
 
 # Singularity / Apptainer container build
@@ -31,6 +34,9 @@ apptainer build qunex_suite-${TAG}.sif docker://qunex/qunex_suite:${TAG}
 
 # -- Move to Apptainer (Singularity) folder
 mv qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-${TAG}.sif
+
+# -- Tag as latest
+ln -sf $QX_CONTAINERS/qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-latest.sif
 ```
 
 Using local Docker registry:
@@ -49,6 +55,9 @@ mv qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-${TAG}.sif
 
 # -- Remove the local tar
 rm qunex_suite-${TAG}.tar
+
+# -- Tag as latest
+ln -sf $QX_CONTAINERS/qunex_suite-${TAG}.sif $QX_CONTAINERS/qunex_suite-latest.sif
 ```
 
 ---
