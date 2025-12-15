@@ -11,9 +11,6 @@ Just like the QuNex suite, the QuNex container uses the semantic versioning: MAJ
 TAG=<QuNex version tag>
 DOCKER_BUILDKIT=1 docker build --no-cache -f dockerfile_qunex_suite -t docker.io/qunex/qunex_suite:${TAG} .
 
-# -- Make sure that you are logged into the relevant docker registry
-docker login docker.io
-
 # -- Push the version
 docker push docker.io/qunex/qunex_suite:${TAG}
 
@@ -102,9 +99,6 @@ ssh <netID>@10.5.38.115
 # -- Run docker build using the desired final layer docker file (here dockerfile_qunex_suite)
 TAG=<QuNex version tag>
 DOCKER_BUILDKIT=1 docker build --no-cache -f dockerfile_qunex_update -t docker.io/qunex/qunex_suite:${TAG} .
-
-# -- Make sure that you are logged into the relevant docker registry
-docker login docker.io
 
 # -- Push the version
 docker push docker.io/qunex/qunex_suite:${TAG}
