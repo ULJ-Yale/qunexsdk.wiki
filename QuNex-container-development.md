@@ -26,7 +26,7 @@ General:
 # -- Set tag
 TAG=<QuNex version tag>
 
-# -- Set Docker username
+# -- Build
 apptainer build qunex_suite-${TAG}.sif docker://qunex/qunex_suite:${TAG}
 
 # -- Move to Apptainer (Singularity) folder
@@ -77,15 +77,11 @@ export APPTAINER_CACHEDIR=${SCRATCH_DIR}/apptainer
 # -- Set tag
 TAG=<QuNex version tag>
 
-# -- Set Docker username
-export APPTAINER_DOCKER_USERNAME=qunex
-export APPTAINER_DOCKER_PASSWORD=<QuNex docker password>
-apptainer build --docker-login qunex_suite-${TAG}.sif docker://qunex/qunex_suite:${TAG}
+# -- Build
+apptainer build qunex_suite-${TAG}.sif docker://qunex/qunex_suite:${TAG}
 
 # -- Move to Apptainer (Singularity) folder on grace
 mv qunex_suite-${TAG}.sif ${QX_CONTAINERS}/qunex_suite-${TAG}.sif
-
-# -- At this point we usually AT the container, before publishing it.
 ```
 
 # Docker container build & tag a legacy version
