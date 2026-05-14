@@ -7,9 +7,9 @@ Just like the QuNex suite, the QuNex container uses the semantic versioning: MAJ
 # Docker container build & tag 
 
 ``` bash
-# -- Run docker build using the desired final layer docker file (here dockerfile_qunex_suite)
+# -- Run docker build using the desired final layer docker file (here qunex_suite.dockerfile)
 TAG=<QuNex version tag>
-DOCKER_BUILDKIT=1 docker build --no-cache -f dockerfile_qunex_suite -t docker.io/qunex/qunex_suite:${TAG} .
+DOCKER_BUILDKIT=1 docker build --no-cache -f qunex_suite.dockerfile -t docker.io/qunex/qunex_suite:${TAG} .
 
 # -- Push the version
 docker push docker.io/qunex/qunex_suite:${TAG}
@@ -86,15 +86,15 @@ mv qunex_suite-${TAG}.sif ${QX_CONTAINERS}/qunex_suite-${TAG}.sif
 
 # Docker container build & tag a legacy version
 
-First, you need to prepare `dockerfile_qunex_update` by specifying the starting container version, the QuNex branch to use and the library submodule branch to use. Next execute the code below.
+First, you need to prepare `qunex_update.dockerfile` by specifying the starting container version, the QuNex branch to use and the library submodule branch to use. Next execute the code below.
 
 ``` bash
 # -- Log into dev server
 ssh <netID>@10.5.38.115
 
-# -- Run docker build using the desired final layer docker file (here dockerfile_qunex_suite)
+# -- Run docker build using the desired final layer docker file (here qunex_suite.dockerfile)
 TAG=<QuNex version tag>
-DOCKER_BUILDKIT=1 docker build --no-cache -f dockerfile_qunex_update -t docker.io/qunex/qunex_suite:${TAG} .
+DOCKER_BUILDKIT=1 docker build --no-cache -f qunex_update.dockerfile -t docker.io/qunex/qunex_suite:${TAG} .
 
 # -- Push the version
 docker push docker.io/qunex/qunex_suite:${TAG}
