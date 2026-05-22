@@ -6,8 +6,6 @@ Just like the QuNex suite, the QuNex container uses the semantic versioning: MAJ
 
 # Docker container build & tag
 
-For multiarch FS8 builds consult the README of the `qunexdocker` repo.
-
 ``` bash
 # -- Run docker build using the desired final layer docker file (here qunex_suite.dockerfile)
 TAG=<QuNex version tag>
@@ -88,7 +86,7 @@ mv qunex_suite-${TAG}.sif ${QX_CONTAINERS}/qunex_suite-${TAG}.sif
 
 # Docker container build & tag a legacy version
 
-First, you need to prepare `qunex_update.dockerfile` by specifying the starting container version, the QuNex branch to use and the library submodule branch to use. Next execute the code below. For multiarch FS8 builds consult the README of the `qunexdocker` repo.
+First, you need to prepare `qunex_update.dockerfile` by specifying the starting container version, the QuNex branch to use and the library submodule branch to use. Next execute the code below.
 
 ``` bash
 # -- Log into dev server
