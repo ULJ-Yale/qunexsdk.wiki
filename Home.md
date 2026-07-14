@@ -26,6 +26,12 @@ Information for QuNex developers is provided in the following sections:
 * [Development workflow](Development-workflow)
   Instructions on how to setup and use a development environment.
 
+* [Command registry and command types](Command-registry)
+  How QuNex registers commands from docstrings, command types and processing parallelization.
+
+* [Developer utilities and classes](Developer-utilities)
+  Reusable classes and helpers QuNex provides for command development, including the SessionList class.
+
 * [How to write commit messages](Writing-commit-messages)
   Information on how to write commit messages.
 

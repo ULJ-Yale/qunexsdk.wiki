@@ -6,47 +6,18 @@ Documentation is built on each push to the qunex repository and when a new tag i
 
 # Adding and removing commands
 
-The commands included in online user documentation are specified in `all_qunex_commands` list in `python/gmri` file.
+Commands are discovered from the **command registry** (`qx_commands.yaml`), which is
+generated from the `.. qx_command:` docstrings in the source and built by the
+`build_qx_registry` command. Adding, removing or renaming a command is done by editing its
+docstring and rebuilding the registry — see the [Command registry](Command-registry) page
+for the docstring format and build steps.
 
-New commands should be added to the list as tuples formatted as:
-
-```py
-(full_name, description, language),
-```
-
-where:
-
-* `full_name` is the function's name including Python-like module path,
-* `description` is a short description,
-* `language` is one of `"bash"`, `"matlab"`, `"python"`, or `"r"`.
-
-Python example:
-
-```py
-("qx_utilities.processing.fsl.dwi_f99", "Runs FSL F99 command.", "python"),
-```
-
-MATLAB example:
-
-```py
-("qx_mri.general.general_plot_bold_timeseries", "Creates and saves a plot of BOLD timeseries.", "matlab"),
-```
-
-Bash example:
-
-```py
-("qx_utilities.bash.dwi_bedpostx_gpu", "Runs FSL GPU-enabled bedpostx.", "bash"),
-```
-
-R example:
-
-```py
-("qx_utilities.r.bold_movement", "Plots movement data, creates movement reports and information for data scrubbing.", "r"),
-```
+The documentation build reads the same registry: the pre-build helper `registry_docs.py`
+iterates the commands in `qx_commands.yaml` and, for each, generates the AutoDoc stub used
+by Sphinx (see [Pre build](#Pre build) below). A command that is in the registry is
+therefore automatically included in the documentation.
 
 Note that for Bash and R languages only files from `$QUNEXPATH/bash/qx_utilities` and `$QUNEXPATH/r/qx_utilities` are supported at this time.
-
-Also note that additional configuration is required to add Python functions from folders other than `$QUNEXPATH/python/qx_utilities`. See code inside `$QUNEXPATH/docs` for an example how the `qx_mice` Python module was added.
 
 # Read the Docs generation process
 
@@ -60,7 +31,7 @@ Before Sphinx build process is run on the Read the Docs server, five additional 
 2. Tables of contents `[TOC]` are removed from all Markdown files since Sphinx does not make use of them.
 3. Left side menu and home page are generated as `index.rst` and `HomeMenu.rst` from contents in `Home.md` file. Some values in this step are hardcoded, be aware when modifying `Home.md`.
 4. Docstrings in Bash and R languages are extracted from files in `$QUNEXPATH/bash/qx_utilites` and `$QUNEXPATH/r/qx_utilities` directories. Extracted docstrings are saved as `$QUNEXPATH/python/qx_utilities/bash.py` and `$QUNEXPATH/python/qx_utilities/r.py`. Note that only files in respective `qx_utilities` directories are supported for these two languages.
-5. Files for commands listed in [Adding and removing commands](#Adding and removing commands) section above and are generated in the `docs/api/gmri` directory. They are formatted in reStructuredText and used by AutoDoc extension of Sphinx.
+5. Files for every command in the registry (`qx_commands.yaml`, see [Adding and removing commands](#Adding and removing commands) above) are generated in the `docs/api/gmri` directory. They are formatted in reStructuredText and used by the AutoDoc extension of Sphinx.
 
 ## Build
 
