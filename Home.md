@@ -17,38 +17,32 @@ QuNex suite and its SDK are developed and maintained by the:
 
 Information for QuNex developers is provided in the following sections:
 
-* [Development information](Development-information)  
+* [Development information](Development-information)
   General information for the development process.
 
-* [DevOps model](DevOps-model)  
+* [DevOps model](DevOps-model)
   Overview of the DevOps model and strategy for developers of the QuNex suite.
 
-* [Development workflow](Development-workflow)  
+* [Development workflow](Development-workflow)
   Instructions on how to setup and use a development environment.
 
-* [Command registry and command types](Command-registry)  
+* [Command registry and command types](Command-registry)
   How QuNex registers commands from docstrings, command types and processing parallelization.
 
-* [Developer utilities and classes](Developer-utilities)  
+* [Developer utilities and classes](Developer-utilities)
   Reusable classes and helpers QuNex provides for command development, including the SessionList class.
 
-* [How to write commit messages](Writing-commit-messages)  
+* [How to write commit messages](Writing-commit-messages)
   Information on how to write commit messages.
 
-* [QuNex container development](QuNex-container-development)  
+* [QuNex container development](QuNex-container-development)
   Guide on QuNex container development, building and tagging.
 
-* [Read the Docs documentation deployment](Read-the-Docs-documentation-deployment)  
+* [Read the Docs documentation deployment](Read-the-Docs-documentation-deployment)
   Guide on how to compile the Read the Docs documentation.
 
-* [Writing QuNex tutorials](Writing-QuNex-Tutorials)  
+* [Writing QuNex tutorials](Writing-QuNex-Tutorials)
   Template on how to write QuNex tutorials.
-
-* [Configure rclone](Configure-rclone)  
-  Configure rclone for QuNex data sharing.
-
-* [Sharepoint data sharing](Sharepoint-Data-Sharing)  
-  Instructions for sharing data using the Qunex Sharepoint site.
 
 ## QuNex support servers
 
