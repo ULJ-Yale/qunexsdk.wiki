@@ -6,6 +6,71 @@ QuNex ships a number of reusable classes and helper utilities that developers ca
 on when writing new commands, rather than re-implementing the same logic each time. This
 page collects them. It is intended to grow as more shared building blocks are documented.
 
+# The logging classes
+
+QuNex commands report what they did through a log object, which collects the
+report as the command works and hands it on when the command is done. The
+classes live in `python/qx_utilities/general/log/`, and they divide the job in
+three: one set describes what a report says, one owns the files it is written
+to, and one decides whether and where anything is written at all.
+
+| Class or helper | What it provides |
+|---|---|
+| `ReportLog` | The report itself: the level methods (`step`, `detail`, `warning`, `error`, `info`, `blank`, `raw`), nesting (`section`, `indent`, `depth=`), a failure count derived from the errors recorded on it, and the `(session_id, summary, failed)` status read off it. Used by per-BOLD and per-group executors, study-level commands, and utility commands |
+| `SessionLog` | A `ReportLog` for a command working on one session. It writes the session header as it is created, adds the closing footer at `finish()`, and carries the session id. Used by session- and subject-level processing commands |
+| `log_or_console(_log)` | The caller's log, or — when there is none — a stand-in that echoes to the console, so that a function reached from both kinds of caller keeps one body |
+| `RunContext` | One per `qunex` invocation: the run's log folder, its single runlog, the closing manifest, and the status record `--logstatus` asks for |
+| `ComContext` | One comlog: the record of a single external call. It creates the file as `tmp_…`, renames it to `done_`, `error_` or `incomplete_` on close, and offers its open handle for `subprocess` |
+| `LogSettings`, `resolve_logging()` | The resolved logging configuration for one invocation, folded from the built-in defaults, the user and study settings files, the command's registry declaration, and the command line |
+
+Both contexts stay usable when logging is switched off — the writes are dropped —
+so a command can record its report without asking whether anyone is listening.
+
+## The report methods
+
+A call site states what a line is, and the log renders the marker and the indent
+that belong to it. The comment after each call below is the line it produces.
+
+``` python
+import qx_utilities.general.log as gl
+
+# a session log writes its header — session id, start time, pipeline name
+log = gl.SessionLog(sinfo, options, "My pipeline")
+# a utility command instead receives its log, and opens with:
+# log = gl.log_or_console(_log)
+
+log.info("Processing 3 BOLD runs.")            # Processing 3 BOLD runs.
+log.blank()                                    # a blank line
+
+log.step("checking the data")                  # ---> checking the data
+log.detail(f"found {path}")                    #      ... found /studies/...
+log.warning("no fieldmap, using the default")  # ---> WARNING: no fieldmap, using the default
+log.error(f"{path} does not exist!")           # ---> ERROR: /studies/... does not exist!
+
+with log.section("preparing the BOLD runs"):   # ---> preparing the BOLD runs
+    log.detail("bold 1: rest")                 #           ... bold 1: rest
+                                               # the block is indented under the heading
+
+log.action("Running", "FSL feat", options["run"])
+                                               # ---> Running FSL feat
+                                               # ---> Test running FSL feat   (under --test)
+
+log.pipeline_command(command)                  # the assembled call, framed, one flag per line
+log.raw(str(errormessage))                     # verbatim: a tool's output, an exception's text
+
+return log.finish("My pipeline completed")     # the summary, and the log itself
+```
+
+`log.error()` does more than choose a marker: it adds to the log's error count,
+which is what decides the session's status, what the run's closing manifest
+reports, and the exit status of the `qunex` process. So a failure is best stated
+with `error()` rather than described inside a `step()` or an `info()`.
+
+The rules that go with these methods — where a command's log comes from, why the
+parameter is spelled `_log`, what a processing command returns, and the pitfalls
+worth knowing — are on the [Logging](Logging) page, with the whole picture in
+[The QuNex logging whitepaper](Whitepaper-Logging).
+
 # The `SessionList` class
 
 When QuNex reads the sessions listed in a batch file, it returns them as a `SessionList`

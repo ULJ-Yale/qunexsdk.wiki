@@ -32,6 +32,9 @@ Information for QuNex developers is provided in the following sections:
 * [Developer utilities and classes](Developer-utilities)
   Reusable classes and helpers QuNex provides for command development, including the SessionList class.
 
+* [Logging](Logging)
+  How a command reports what it did: runlogs and comlogs, the log object, the rules to follow and the pitfalls to avoid.
+
 * [How to write commit messages](Writing-commit-messages)
   Information on how to write commit messages.
 
@@ -43,6 +46,15 @@ Information for QuNex developers is provided in the following sections:
 
 * [Writing QuNex tutorials](Writing-QuNex-Tutorials)
   Template on how to write QuNex tutorials.
+
+## QuNex whitepapers
+
+Longer, self-standing documents that describe how a part of QuNex is built, and why:
+
+* [The QuNex logging whitepaper](Whitepaper-Logging)
+  How logging is implemented: runlogs and comlogs, the log object and the log
+  files, the life of a log, what a processing command's contract is, where the
+  logs land, and every setting.
 
 ## QuNex support servers
 

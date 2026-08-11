@@ -88,8 +88,8 @@ def dwi_f99(sinfo, options, overwrite=False, thread=0):
             Whether to overwrite existing results.
 
     Returns:
-        --report (str):
-            A short processing report.
+        --log (SessionLog):
+            The command's log object, carrying its report and its status.
     """
 ```
 
@@ -142,22 +142,37 @@ commands, and — for processing commands — it tells QuNex how the command sho
 
 | Type                  | Purpose                                                        |
 |-----------------------|---------------------------------------------------------------|
-| `utility`             | General helper/utility commands.                              |
+| `utility`             | General helper/utility commands. A utility command can also ask for a log to report into, by declaring a `_log=None` parameter — see [Logging](Logging). |
 | `qa`                  | Quality-assurance commands.                                   |
-| `processing.session`  | Processing run per session (see below).                       |
-| `processing.subject`  | Processing run per subject, across the subject's sessions.    |
-| `processing.study`    | Processing run once across all sessions of a study.           |
+| `processing.session`  | Processing run per session (see below). Returns a log object. |
+| `processing.subject`  | Processing run per subject, across the subject's sessions. Returns a log object. |
+| `processing.study`    | Processing run once across all sessions of a study. Returns a log object. |
 
 ## Processing commands
 
 Most of the heavy lifting in QuNex is done by processing commands, and the `processing.*`
 type is what decides how QuNex hands the data to your function and how it parallelizes the
-work. All three processing types share the same function signature:
+work. All three processing types share the same function signature, and all three return a
+log object:
 
 ```python
+import qx_utilities.general.log as gl
+
 def my_command(sinfo, options, overwrite=False, thread=0):
+    # the log this command reports into; it writes its header as it is created
+    log = gl.SessionLog(sinfo, options, "My pipeline")
     ...
+    # the summary, and the log itself, which is what the command returns
+    return log.finish("My pipeline completed")
 ```
+
+**A processing function returns its log object.** `general/process.py` takes the log,
+writes its report into the run's log file with `log.write_to(run)`, and reads
+`log.status` from it — the `(session_id, summary, failed)` triple that the run's closing
+report is built from. `finish()` records the summary and hands the log back, which is why
+`return log.finish(...)` is the usual last line. A session whose log reports a failure
+makes the whole command end with a non-zero exit status. How to build that report is
+described on the [Logging](Logging) page.
 
 The important thing to understand is that the three types differ in the **granularity** at
 which your function is called — in other words, what a single call is expected to work on.
@@ -174,7 +189,8 @@ other sessions.
 
 Your function is called **once per session**, and `sinfo` is that single session (a
 dictionary of the session's data), together with `options` that have been updated for that
-particular session. Because the sessions are independent, QuNex can run several of them at
+particular session. It reports through a `SessionLog` built for that session, and returns
+it. Because the sessions are independent, QuNex can run several of them at
 the same time: it processes sessions concurrently across a pool whose size is set by
 `parsessions`. On top of that, a single session often contains several elements to work on
 (for example, multiple BOLD runs), and a command may parallelize those internally using
@@ -190,7 +206,9 @@ must carry subject information, otherwise the command stops and tells you which 
 missing it).
 
 Your function is then called **once per subject**, and `sinfo` is that subject's
-`SessionList` — all of the subject's sessions — together with the shared `options`. Here
+`SessionList` — all of the subject's sessions — together with the shared `options`. It
+reports through a `SessionLog` built for the subject (pass `label="Subject"` so that the
+header names it as one), and returns it. Here
 the unit of parallelism is the subject: subjects are processed concurrently across a pool
 sized by `parsubjects`. Since a single call already spans all of a subject's sessions,
 `parsessions` no longer applies and QuNex forces it to 1 (it prints a warning if you set it
@@ -204,4 +222,7 @@ to split up across a pool: the work is inherently about the whole study.
 
 Your function is called **once**, and `sinfo` is the full `SessionList` containing every
 session in the study, together with `options`. There is no parallelization across a pool
-here, and `parsessions` is again forced to 1.
+here, and `parsessions` is again forced to 1. A plain `ReportLog` suits this case, as
+there is no single session to head the report with, and a log that carries no id of its
+own is filed under the command name; a command that does want a header can build a
+`SessionLog` over the list of session ids.
