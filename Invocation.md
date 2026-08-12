@@ -166,6 +166,34 @@ so a value of theirs this command cannot take was meant for another one and is
 dropped silently. A parameter written against the command itself is a mistake, and
 `dropped` names it so you can say so.
 
+**A recipe can say what a step is not to inherit**, in either of two spellings —
+`unset_parameters`, taking a name, a comma separated list or an array, or the name
+written with a leading `-` and no value. Both are read and removed by
+`recipe._unset_names` before `select_parameters` runs, at step and at recipe level;
+in `global_parameters` they raise. Neither can be an *absent* value: `''` is what
+`img_suffix` and its kind default to and `None` is a value `export_hcp` documents,
+so a recipe has to be able to state both.
+
+**And one run-wide value is withheld without being asked**, because a recipe can
+create the file its own parameter names. `recipe.PRODUCERS` maps a command to the
+parameter naming what it writes and the run-wide parameter that names the same
+file — `create_batch: (targetfile, batchfile)`, one row today. Before the first
+step runs, `_withheld_by_production` decides from two facts nothing downstream can
+know:
+
+| exists at start | written by a step | what happens |
+|---|---|---|
+| no | yes, at step *N* | withheld from steps 1..*N*, noted in the runlog |
+| no | no | the run does not start — but only if a step declares the parameter |
+| yes | no | nothing; every step gets it |
+| yes | yes, at step *N* | withheld from 1..*N* so a re-run matches a first run, with a warning |
+
+Deciding from the state at the start rather than per step is what makes a recipe do
+the same thing twice: a `batch.txt` left by an earlier run is otherwise
+indistinguishable from the one this run just wrote. A `batchfile` written against a
+step, or given on the command line, is passed through untouched and still raises
+when the file is missing.
+
 # The provenance report
 
 Every run prints this before the command runs, and writes the same text to the
@@ -174,12 +202,12 @@ runlog and the comlog:
 ``` text
 ---> Parameters for hcp_pre_freesurfer
 
-     parameter        value                          source
+     parameter        source         value
      ---------------------------------------------------------------
-     batchfile        /study/processing/batch.txt    command line
-     hcp_brainsize    170                            batch file
-     hcp_t2           NONE                           batch file
-     overwrite        False                          default
+     batchfile        command line   /study/processing/batch.txt
+     hcp_brainsize    batch file     170
+     hcp_t2           batch file     NONE
+     overwrite        default        False
 ```
 
 ``` python

@@ -544,12 +544,12 @@ the runlog and into the command's comlog.
 ``` text
 ---> Parameters for hcp_pre_freesurfer
 
-     parameter        value                          source
+     parameter        source         value
      ---------------------------------------------------------------
-     batchfile        /study/processing/batch.txt    command line
-     hcp_brainsize    170                            batch file
-     hcp_t2           NONE                           batch file
-     overwrite        False                          default
+     batchfile        command line   /study/processing/batch.txt
+     hcp_brainsize    batch file     170
+     hcp_t2           batch file     NONE
+     overwrite        default        False
 ```
 
 and, when a session's own entry overrides one of them, a second block inside that
@@ -558,9 +558,9 @@ session:
 ``` text
 ---> Parameters for hcp_pre_freesurfer on session S02
 
-     parameter       value   source
-     ------------------------------------
-     hcp_brainsize   150     batch file (session)
+     parameter       source                 value
+     --------------------------------------------------
+     hcp_brainsize   batch file (session)   150
 ```
 
 `gcs.report_parameters(qx_command, options, sources, session=None)` renders it.
