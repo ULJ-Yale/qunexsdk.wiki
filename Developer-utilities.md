@@ -74,7 +74,7 @@ worth knowing — are on the [Logging](Logging) page, with the whole picture in
 # The `SessionList` class
 
 When QuNex reads the sessions listed in a batch file, it returns them as a `SessionList`
-(defined in `python/qx_utilities/general/core.py`). A `SessionList` is a light subclass of
+(defined in `python/qx_utilities/general/batch_io.py`). A `SessionList` is a light subclass of
 Python's list (`UserList`), so it behaves exactly like a list of session dictionaries —
 you can iterate over it, index it, and pass it around as usual. On top of that, it offers
 a handful of convenience methods for the operations that commonly come up when working
@@ -108,3 +108,24 @@ subjects = sessions.get_list_by_key("subject", sep="")
 for subject_sessions in sessions.group_by_key("subject"):
     ...
 ```
+
+To obtain a `SessionList` in the first place, call `gc.resolve_sessions()` — the single
+entry point for "which batch file, which sessions", which also returns the parameters the
+batch file's header states:
+
+```python
+import qx_utilities.general.core as gc
+
+sessions, header = gc.resolve_sessions(
+    batchfile=options["batchfile"],           # the path to the batch file
+    sessions=options["sessions"],             # ids or globs, selecting within it
+    filter=options.get("filter"),             # <key>:<value> criteria
+    sessionsfolder=options["sessionsfolder"],
+    command="my_command",                     # named in the error if this fails
+)
+```
+
+The parsing and selection themselves live in `general/batch_io.py`, which imports nothing
+outside the standard library because `bin/qunex_container` carries a spliced copy of it.
+The working guide is on the [Invocation](Invocation) page; the whole picture is in
+[The QuNex invocation whitepaper](Whitepaper-Invocation).

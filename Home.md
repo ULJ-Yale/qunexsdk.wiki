@@ -30,6 +30,9 @@ Information for QuNex developers is provided in the following sections:
 * [Developer utilities and classes](Developer-utilities)
   Reusable classes and helpers QuNex provides for command development, including the SessionList class.
 
+* [Invocation — sessions and parameters](Invocation)
+  How a command gets its sessions and its parameter values: the batch file, the parameter tiers, and the rules that govern both.
+
 * [Logging](Logging)
   How a command reports what it did: runlogs and comlogs, the log object, the rules to follow and the pitfalls to avoid.
 
@@ -48,6 +51,11 @@ Information for QuNex developers is provided in the following sections:
 ## QuNex whitepapers
 
 Longer, self-standing documents that describe how a part of QuNex is built, and why:
+
+* [The QuNex invocation whitepaper](Whitepaper-Invocation)
+  How a command line becomes a running command: the entry points and the
+  dispatcher, how the batch file, the sessions and the filter are read, how the
+  parameter tiers are merged, and what each command class receives.
 
 * [The QuNex logging whitepaper](Whitepaper-Logging)
   How logging is implemented: runlogs and comlogs, the log object and the log

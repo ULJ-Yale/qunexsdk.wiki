@@ -109,6 +109,39 @@ is read differ:
 * **bash** (`.sh`): the docstring is the text inside the script's `usage()` heredoc, and
   the `.. qx_command:` block **must** declare `language: bash`.
 
+## What the declaration is used for
+
+The registry record is not only documentation. It is also the answer to "what parameters
+may this command be given", and QuNex asks that question on every run: the parameter tiers
+— the defaults, the batch file's header, a recipe, the command line — are narrowed to what
+the command declares before the command is called.
+
+Both halves of the declaration count:
+
+```python
+def declared_parameters(qx_command):
+    # the signature arguments, and the options the documentation declares
+    return {arg.name for arg in qx_command.args} | \
+           {option.name for option in qx_command.options}
+```
+
+For a python command the signature carries most of it. For a MATLAB or bash command there
+is no python signature at all, so **the documented parameters are the whole interface** —
+which is why the `Parameters:` block of a bash `usage()` heredoc has to be complete and
+has to spell each parameter the way the script actually reads it.
+
+Two practical consequences:
+
+* **Declare `batchfile` if the command should see the study's parameters.** A command that
+  takes `--batchfile` is filled in from the batch file's header, which is where a study
+  states things once for every command that will be run against it.
+* **Declare what you accept, and no more.** A parameter that is neither in the signature
+  nor in the documentation cannot be filled in, and a documented parameter the command
+  never reads is a promise it does not keep.
+
+The tiers, the narrowing and the per-run provenance report are described on the
+[Invocation](Invocation) page.
+
 # Building the registry
 
 After adding, removing, or changing a command — including edits to the `.. qx_command:`
