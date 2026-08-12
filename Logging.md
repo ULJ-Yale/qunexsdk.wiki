@@ -114,7 +114,8 @@ value it returns is for a python caller.
 | `log.error(msg)` | `---> ERROR: msg` | something failed — and this counts |
 | `log.info(msg)` | `msg` | prose with no marker: a header, a parameter block |
 | `log.blank(n)` | *n* newlines | you want vertical space |
-| `log.raw(text)` | the text as given | tool output, exception text, framing |
+| `log.rule()` | a full width rule | you are separating one part of the report from the next |
+| `log.raw(text)` | the text as given | tool output, exception text, a line's tail |
 | `log.action(word, msg, run)` | `---> Running msg`, or `---> Test running msg` under `--test` | the verb depends on the run mode |
 | `log.section(title)` | a step, and indents the block | several lines belong under one heading |
 | `log.pipeline_command(cmd)` | a framed block, one flag per line | you are showing the external command |
@@ -135,6 +136,24 @@ log.error("no usable fieldmap", depth=1)  #      ---> ERROR: no usable fieldmap
 `log.indent()` and `log.dedent()` do the same by hand where a block does not
 fit. A `section` restores the depth when it ends, including when it ends with an
 exception.
+
+Horizontal division comes from `log.rule()`. It draws the full width rule that
+separates one session's report from the next — the same rule `framed()` uses,
+and the one a reader scanning a runlog looks for:
+
+``` python
+log.rule()  # the rule that opens a session report
+log.info(f"Session id: {sinfo['id']}")
+
+log.rule(before=1, after=1)  # a blank line above it and below it
+log.rule(char=".")  # a lighter division, for a block inside the report
+```
+
+`before` and `after` are the blank lines around it. `char` picks what it is
+drawn with — a dotted rule around a traceback reads as a lighter division than
+the dashed one that ends a session. **The width does not change with it.** Rules
+of one length stack into a page that can be read; a report whose rules are all
+slightly different lengths cannot.
 
 # The rules
 
@@ -184,13 +203,25 @@ names the exemptions.
 * **Re-adding a whole report to itself.** `pc.ExternalFailed` carries the error
   message alone, because everything leading up to it is already in the log. The
   handler adds `log.raw(str(errormessage))` and no more.
-* **Hand-typed indentation and newlines.** Leading spaces in a message, a `\n`
-  at the front of a line, or a rule drawn with dashes all fight with the
-  renderer. `section()` and `depth=` give nesting, `blank()` gives space.
+* **Hand-typed indentation, newlines and rules.** Leading spaces in a message, a
+  `\n` at the front of a line, or a row of dashes typed into a string all fight
+  with the renderer. `section()` and `depth=` give nesting, `blank()` gives
+  space, `rule()` gives the rule. A rule typed by hand also comes out whatever
+  length the fingers stopped at, and a runlog is read down its left edge.
+* **A paragraph of prose carrying its own `\n    `.** A preamble folded into one
+  long string with the wrapping written into it is unreviewable in a diff and
+  goes ragged the moment an interpolated value changes width. Keep the prose in
+  a module level triple-quoted constant, wrap it with `textwrap.fill` if it has
+  substitutions in it, and hand the result to `info()`.
+  `processing/workflow.py`'s four preambles are the pattern.
+* **A parameter block written as one format string.** Seven `--flag: {value}`
+  slots in a single line drift from `options` the first time a parameter is
+  renamed. Keep the names in a list and loop: `log.step("Using parameters")`
+  then a `log.detail` each.
 * **`raw()` used as a general-purpose method.** It is right for verbatim tool
-  output, for exception text, for framing, and for the tail of a line already
-  started. Ask whether the line has a severity; if it has, a level method
-  spells it.
+  output, for exception text, and for the tail of a line already started. Ask
+  whether the line has a severity; if it has, a level method spells it. Ask
+  whether it is furniture; if it is, `blank()`, `rule()` or `framed()` draws it.
 * **Building a second log inside a function that was given one.** Take `_log`
   and use it, so the report and the error count stay in one place.
 

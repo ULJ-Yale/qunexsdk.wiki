@@ -118,7 +118,8 @@ form — without any call site changing.
 | `error(msg)` | `---> ERROR: msg` | something failed. This also counts — see below |
 | `info(msg)` | `msg` | you want prose with no marker: a header, a parameter block, an explanation |
 | `blank(n)` | *n* newlines | you want vertical space between blocks |
-| `raw(text)` | the text exactly as given | the text is a tool's output, an exception's message, or framing |
+| `rule(before, after, char)` | a full width rule | you are separating one part of the report from the next |
+| `raw(text)` | the text exactly as given | the text is a tool's output, an exception's message, or the tail of a line |
 | `action(word, msg, run)` | `---> Running msg`, or `---> Test running msg` under `--test` | the verb depends on whether this is a real run or a dry run |
 | `section(title)` | a `step`, and indents the block under it | several lines belong under one heading |
 | `pipeline_command(cmd)` | a framed block with one flag per line | you are about to show the external command being run |
@@ -175,22 +176,92 @@ the count open, the log derives it from the errors recorded. And when a command
 reports no failures while errors were recorded, the log notes the discrepancy in
 the report, so that the disagreement is visible rather than silently resolved.
 
-## The three shapes of `raw()`
+## The two shapes of `raw()`
 
-`raw()` writes text through untouched, and there are three kinds of text that
+`raw()` writes text through untouched, and there are two kinds of text that
 want exactly that:
 
 * **opaque** — output produced by something else: a tool's stdout,
   `raw(str(errormessage))` for an exception's text. It must reach the report
   exactly as it was produced;
-* **framing** — report rules, blank lines, block prose: structure rather than a
-  line of report;
 * **continuation** — text appended to the line already begun.
 
 The question that decides it: *does this line have a severity?* If it does, a
-level method spells it. If it is verbatim output, framing, or the tail of a
-line, `raw()` is the right call. About four hundred call sites in QuNex use it
-this way.
+level method spells it. If it is verbatim output or the tail of a line, `raw()`
+is the right call.
+
+## Furniture is drawn, not typed
+
+Blank lines and rules are structure rather than report, and each has a method
+that draws it: `blank(n)` for space, `rule()` for a full width rule, `framed()`
+for a titled block between two of them.
+
+``` python
+log.rule()  # the rule that opens a session report
+log.info(f"Session id: {sinfo['id']}")
+...
+log.blank()
+log.info(f"Bold mask creation completed on {stamp}")
+log.rule()  # and the one that closes it
+```
+
+`rule()` takes `before` and `after` — blank lines above and below, the one thing
+that genuinely varies from one call site to the next — and `char`, which picks
+what the rule is drawn with:
+
+``` python
+log.rule(before=1, after=1)  # a blank line either side
+log.rule(char=".")  # a lighter division, for a block inside the report
+```
+
+**The width does not change with `char`.** A dotted rule and a dashed one are
+the same length, so a report divided at two weights still reads as a page. This
+is the property the method exists to protect: a rule typed into a string comes
+out whatever length the fingers stopped at, and a runlog is read down its left
+edge.
+
+## Prose in a report
+
+A command's preamble — the paragraph at the head of a session report saying what
+the command does — is prose, and it belongs in a module level triple-quoted
+constant rather than in a string carrying its own `\n    `:
+
+``` python
+BOLD_STATS_PURPOSE = """\
+Per frame statistics are computed for each of the specified BOLD files, from
+its movement correction parameter file and an analysis of the image. The
+results are saved as *.bstat and *.bscrub files in the images/movement
+subfolder."""
+```
+
+``` python
+log.action("Computing", "BOLD image statistics ...", options["run"], level="info")
+log.blank()
+log.info(BOLD_STATS_PURPOSE)
+```
+
+Written this way the paragraph is reviewable in a diff line by line. Where it
+has substitutions in it, wrap the result with `textwrap.fill` rather than laying
+the source out around one particular value: an interpolated tail or suffix is
+empty as often as not, and a paragraph hand-wrapped around its widest form goes
+ragged when the value is short.
+
+The parameters a command quotes back are data, not prose, so they are a list the
+report loops over — which also means the list cannot drift from `options` when a
+parameter is renamed:
+
+``` python
+BOLD_STATS_PARAMETERS = ["mov_radius", "mov_fd", "mov_dvars", "mov_dvarsme"]
+```
+
+``` python
+log.step("Using parameters for computing scrubbing information")
+for name in BOLD_STATS_PARAMETERS:
+    log.detail(f"--{name}: {options[name]}")
+```
+
+`processing/workflow.py` carries four of these preambles, one per command, and
+they are the pattern to copy.
 
 ## Interpolation
 
