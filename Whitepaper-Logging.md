@@ -1,7 +1,5 @@
 # The QuNex logging whitepaper
 
-[TOC]
-
 Every QuNex command reports what it did. This paper explains how that works:
 what a command reports *through*, where the reports end up, what decides
 whether anything is written at all, and what a command has to do to take part.
@@ -134,14 +132,14 @@ block, and `indent()` / `dedent()` do it by hand. A single line can be nudged
 one level with `depth=`:
 
 ``` python
-log.step("preparing the BOLD runs")     # ---> preparing the BOLD runs
-log.detail("bold 1: rest")              #      ... bold 1: rest
+log.step("preparing the BOLD runs")  # ---> preparing the BOLD runs
+log.detail("bold 1: rest")  #      ... bold 1: rest
 
-with log.section("checking the fieldmaps"):   # ---> checking the fieldmaps
-    log.detail("SE-FM 1 found")               #           ... SE-FM 1 found
-    log.warning("SE-FM 2 is missing")         #      ---> WARNING: SE-FM 2 is missing
+with log.section("checking the fieldmaps"):  # ---> checking the fieldmaps
+    log.detail("SE-FM 1 found")  #           ... SE-FM 1 found
+    log.warning("SE-FM 2 is missing")  #      ---> WARNING: SE-FM 2 is missing
 
-log.error("no usable fieldmap", depth=1)      #      ---> ERROR: no usable fieldmap
+log.error("no usable fieldmap", depth=1)  #      ---> ERROR: no usable fieldmap
 ```
 
 The depth of a `section` is restored when the block ends, including when it ends
@@ -300,8 +298,8 @@ Six clauses, all of them small:
    and returning the log:
 
    ``` python
-   return log.finish("My pipeline completed")     # summary; the count is derived
-   return log.finish("My pipeline failed", failed=1)   # summary and an explicit count
+   return log.finish("My pipeline completed")  # summary; the count is derived
+   return log.finish("My pipeline failed", failed=1)  # summary and an explicit count
    ```
 3. **It reports a failure by recording it.** `log.error(...)` counts, and a
    `CommandFailed` caught inside the command is recorded with
@@ -566,19 +564,19 @@ def demo_command(sinfo, options, overwrite=False, thread=0):
     # the session log writes its header as it is created
     log = gl.SessionLog(sinfo, options, "Demo pipeline")
 
-    log.info("Demonstrating the report vocabulary.")   # prose, no marker
-    log.blank()                                        # one blank line
+    log.info("Demonstrating the report vocabulary.")  # prose, no marker
+    log.blank()  # one blank line
 
-    log.step("checking the session's data")            # the step being started
-    log.detail(f"session folder: {sinfo['hcp']}")      # a particular of that step
+    log.step("checking the session's data")  # the step being started
+    log.detail(f"session folder: {sinfo['hcp']}")  # a particular of that step
 
     # the helper records "T1w image present" or, as an error, "T1w image missing"
     status = pc.check_for_file(
         f"{sinfo['hcp']}/T1w/T1w_acpc_dc.nii.gz",
         "T1w image present",
         "T1w image missing",
-        bad_level="error",       # the missing-file message is recorded as an error
-        _log=log,                # the log to record it in
+        bad_level="error",  # the missing-file message is recorded as an error
+        _log=log,  # the log to record it in
     )
 
     # everything inside the block is recorded one level deeper
@@ -587,11 +585,11 @@ def demo_command(sinfo, options, overwrite=False, thread=0):
         log.warning("bold 2 has no matching fieldmap, using the session default")
 
     if not status:
-        log.error("cannot continue without a T1w image")   # counts as a failure
+        log.error("cannot continue without a T1w image")  # counts as a failure
         return log.finish("Demo pipeline failed", failed=1)
 
     command = "wb_command -volume-math ... --fix-nan 0"
-    log.pipeline_command(command)          # the call, framed, one flag per line
+    log.pipeline_command(command)  # the call, framed, one flag per line
 
     # one comlog for the whole command, named after it
     with pc.combined_comlog(log, options, "demo_command", thread=sinfo["id"]):
@@ -599,9 +597,9 @@ def demo_command(sinfo, options, overwrite=False, thread=0):
         log.action("Running", "the demo pipeline", options["run"])
         try:
             pc.run_external_for_file(
-                f"{sinfo['hcp']}/demo/done.txt",   # the file that proves it ran
-                command,                           # the command to run
-                "running the demo pipeline",       # how it is described in the report
+                f"{sinfo['hcp']}/demo/done.txt",  # the file that proves it ran
+                command,  # the command to run
+                "running the demo pipeline",  # how it is described in the report
                 overwrite=overwrite,
                 thread=sinfo["id"],
                 task="demo",
@@ -609,7 +607,7 @@ def demo_command(sinfo, options, overwrite=False, thread=0):
                 _log=log,
             )
         except pc.ExternalFailed as errormessage:
-            log.raw(str(errormessage))     # the tool's error, verbatim
+            log.raw(str(errormessage))  # the tool's error, verbatim
             return log.finish("Demo pipeline failed", failed=1)
 
     # the summary; the failure count is derived from the errors recorded
@@ -622,7 +620,7 @@ paths and timestamps are illustrative:
 
 ```
 ------------------------------------------------------------
-Session id: OP101 
+Session id: OP101
 [started on Tuesday, 11. August 2026 14:03:22]
 
 Running Demo pipeline [HCPStyleData] ...
@@ -639,7 +637,7 @@ Demonstrating the report vocabulary.
 ------------------------------------------------------------
 Running HCP Pipelines command via QuNex:
 
-wb_command -volume-math ... 
+wb_command -volume-math ...
     --fix-nan 0
 ------------------------------------------------------------
 
@@ -683,32 +681,32 @@ def demo_utility(sourcefolder=None, targetfolder=None, run="run", _log=None):
     # the runner's log, or an echoing stand-in when called directly from python
     log = gl.log_or_console(_log)
 
-    log.info("Demo utility command.")            # prose, no marker
-    log.blank()                                  # one blank line
+    log.info("Demo utility command.")  # prose, no marker
+    log.blank()  # one blank line
 
-    log.step("reading the source folder")        # the step being started
-    log.detail(f"source: {sourcefolder}")        # a particular of that step
+    log.step("reading the source folder")  # the step being started
+    log.detail(f"source: {sourcefolder}")  # a particular of that step
 
     copied = []
-    with log.section("copying the packages"):    # heading; the block nests under it
+    with log.section("copying the packages"):  # heading; the block nests under it
         for package in ["packet01", "packet02"]:
             if package == "packet02":
-                log.error(f"{package} could not be read")   # counts as a failure
+                log.error(f"{package} could not be read")  # counts as a failure
                 continue
             log.detail(f"{package} copied")
             copied.append(package)
 
-    log.warning(f"{len(copied)} of 2 packages copied")      # the run carries on
+    log.warning(f"{len(copied)} of 2 packages copied")  # the run carries on
 
     command = f"dcm2niix -o {targetfolder} {sourcefolder}"
     log.pipeline_command(command, title="Running the conversion via QuNex:")
-    log.action("Running", "the conversion", run)   # "Test running …" when run="test"
+    log.action("Running", "the conversion", run)  # "Test running …" when run="test"
 
     result = subprocess.run(command, shell=True, capture_output=True, text=True)
-    log.raw("\n" + result.stdout)                  # the tool's output, verbatim
+    log.raw("\n" + result.stdout)  # the tool's output, verbatim
 
     log.step(f"finished in {targetfolder}")
-    return copied                                  # for a python caller
+    return copied  # for a python caller
 ```
 
 The command recorded an error, so the call is reported as failed and the process

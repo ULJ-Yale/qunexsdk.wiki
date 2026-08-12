@@ -1,7 +1,5 @@
 # Logging
 
-[TOC]
-
 A QuNex command reports what it did through a log object. This page is the
 working guide to doing that well: the ideas you need, the shape a command takes,
 the vocabulary available to you, the rules that hold across the code base, and
@@ -52,23 +50,24 @@ def my_command(sinfo, options, overwrite=False, thread=0):
 
     log.step("checking the data")
     # the helper records "present" or, as an error, "missing", and returns the status
-    if not pc.check_for_file(path, "present", "missing",
-                             bad_level="error", _log=log):
+    if not pc.check_for_file(path, "present", "missing", bad_level="error", _log=log):
         return log.finish("My pipeline failed", failed=1)
 
     # one comlog for every external call this command makes
     with pc.combined_comlog(log, options, "my_command", thread=sinfo["id"]):
         try:
-            pc.run_external_for_file(checkfile,              # the file that proves it ran
-                                     command,                # the command to run
-                                     "running my pipeline",  # its description in the report
-                                     overwrite=overwrite,
-                                     thread=sinfo["id"],
-                                     task="my_task",
-                                     logfolder=options["comlogs"],
-                                     _log=log)
+            pc.run_external_for_file(
+                checkfile,  # the file that proves it ran
+                command,  # the command to run
+                "running my pipeline",  # its description in the report
+                overwrite=overwrite,
+                thread=sinfo["id"],
+                task="my_task",
+                logfolder=options["comlogs"],
+                _log=log,
+            )
         except pc.ExternalFailed as errormessage:
-            log.raw(str(errormessage))   # the tool's error message, verbatim
+            log.raw(str(errormessage))  # the tool's error message, verbatim
             return log.finish("My pipeline failed", failed=1)
 
     # the summary; the failure count is derived from the errors recorded
@@ -92,7 +91,7 @@ def my_utility(sourcefolder=None, _log=None):
     log.step("reading the source folder")
     log.detail(f"source: {sourcefolder}")
     ...
-    return copied          # whatever a python caller of this function wants
+    return copied  # whatever a python caller of this function wants
 ```
 
 **Declaring `_log=None` is how a utility command opts in.**
@@ -124,13 +123,13 @@ value it returns is for a python caller.
 Nesting comes from the log as well:
 
 ``` python
-log.step("preparing the BOLD runs")     # ---> preparing the BOLD runs
-log.detail("bold 1: rest")              #      ... bold 1: rest
+log.step("preparing the BOLD runs")  # ---> preparing the BOLD runs
+log.detail("bold 1: rest")  #      ... bold 1: rest
 
 with log.section("checking the fieldmaps"):  # ---> checking the fieldmaps
-    log.detail("SE-FM 1 found")              #           ... SE-FM 1 found
+    log.detail("SE-FM 1 found")  #           ... SE-FM 1 found
 
-log.error("no usable fieldmap", depth=1)     #      ---> ERROR: no usable fieldmap
+log.error("no usable fieldmap", depth=1)  #      ---> ERROR: no usable fieldmap
 ```
 
 `log.indent()` and `log.dedent()` do the same by hand where a block does not

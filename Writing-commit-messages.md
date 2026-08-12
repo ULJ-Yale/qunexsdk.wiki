@@ -1,18 +1,16 @@
-[TOC]
-
 # Overview
 
 Clear commit history and messages are key for enabling efficient code review and clear code history. They provide invaluable information on what and why was done. They record the relevant context "on paper", enable sharing the knowledge with the reviewer and document it for the rest of the team.
 
 To support clear development history, writing commit messages has to be part of the following three rules of managing commits:
 
-1. Make atomic commits  
+1. Make atomic commits
   Each commit should encapsulate a single related change to the code base. In practice, (i) do not combine multiple unrelated code changes (e.g. a code fix and a new feature) into a single commit, (ii) join multiple code changes that are necessary to implement the same code fix or change in functionality in a single commit (e.g. a change in the function name in function definition, all calls of the function, and related in-line documentation).
 
-2. Write good commit messages  
+2. Write good commit messages
   The commit message should communicate succintly what and why was done and provide the relevant context. The exact structure and content of the commit messages is described further below.
 
-3. Revise development history before sharing  
+3. Revise development history before sharing
   During development process it is often difficult to maintain a development history that would tell a clear "story". E.g. after a commit, a typo is discovered or a method name change is requested. In those cases, to keep up with the first rule, it is advantageous to amend the latest commit or add code changes using `git commit --ammend`, or to revise the development history using `git rebase --interactive` to remove, reorder, edit, merge and split commits and generate a clear development progression. Do note that these steps should be done before sharing the code / pushing it to the joint repository.
 
 # The structure and content of a commit message
@@ -31,7 +29,7 @@ Following the [Conventional Commits specification](https://www.conventionalcommi
 
 The commit message title is the part of the commit message that is visible in the `git log` output. It has to clearly describe the changes introduced in the commit. It consists of three parts:
 
-* `type` of commit  
+* `type` of commit
   The commit type denotes what was the nature of the commit. Use one of the following commit types:
   * `feat` ... commit adds a new feature
   * `fix` ... commit provides a bug fix
@@ -41,10 +39,10 @@ The commit message title is the part of the commit message that is visible in th
   * `test` ... commit adds test(s) without changing the production code
   * `chore` ... commit updates versioning, configurations, setup tasks without changing the production code
 
-* `scope` of commit  
+* `scope` of commit
   To provide additional context, the `type` of commit can be optionally followed by specification of the scope of the commit. `scope` has to immediately follow `type` and is provided in the parentheses.
 
-* `description` of commit  
+* `description` of commit
   The `description` of the commit is separated from `type` and optional `scope` using a colon (`:`). It has to provide specific, succint information about the content of the commit. It should start with a lowercase, use an imperative tone and end without a period.
 
 When writing commit message title, adhere to the following additional rules:
@@ -128,30 +126,30 @@ In this example, a code fix was performed in the `nitools` module. The commit me
 fix: Replaced spaces with underscores in g_ExtractGLMVolumes saveoption
 
 When calling commands through connector, spaces within parameter values
-are not processed correctly. Also, by convention, individual parameter 
+are not processed correctly. Also, by convention, individual parameter
 / option values (i.e. not lists or arbitrary strings) should not have
-spaces. For this reason spaces in `by effect`, `by session`, and 
-`effect files` options for the saveoption parameter were replaced with 
-underscores in documentation. 
+spaces. For this reason spaces in `by effect`, `by session`, and
+`effect files` options for the saveoption parameter were replaced with
+underscores in documentation.
 
 In code itself the change was implemented by replacing underscores with
-spaces (line 86), so that new parameter values with underscores are 
-converted to old expected values and used correctly in the rest of the 
+spaces (line 86), so that new parameter values with underscores are
+converted to old expected values and used correctly in the rest of the
 code that remains unchanged. In this way saveoption values can still be
-used in without change when printing verbose reports (e.g. lines 179, 
-186). Additionally this also provides backward compatibility for any 
+used in without change when printing verbose reports (e.g. lines 179,
+186). Additionally this also provides backward compatibility for any
 code that passes the options with spaces instead of underscores.
 
 Additional issues were identified and fixed in testing:
 
-1/ If effects parameter was specified using an empty string (''), no 
-effects were extracted. The code now checks whether the effects 
-parameter is an empty string (line 102) so that the empty parameter 
+1/ If effects parameter was specified using an empty string (''), no
+effects were extracted. The code now checks whether the effects
+parameter is an empty string (line 102) so that the empty parameter
 is used correctly when calling img_ExtractGLMEstimates and all effects
 are exported.
 
 2/ Code incorrectly checked for `by estimate` saveoption when it should
-check for `by effect`, and the appropriate sorting was skipped 
+check for `by effect`, and the appropriate sorting was skipped
 (line 156).
 
 3/ A check for correct saveoption parameter was added. The function now

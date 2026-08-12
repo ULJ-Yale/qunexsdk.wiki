@@ -1,7 +1,5 @@
 # Command registry and command types
 
-[TOC]
-
 QuNex discovers its commands through an automatically built **command registry**. QuNex
 scans the source code for specially formatted docstrings and builds a registry
 (`qx_commands.yaml`) that is then consulted on every `qunex` call to find out which
@@ -157,6 +155,7 @@ log object:
 
 ```python
 import qx_utilities.general.log as gl
+
 
 def my_command(sinfo, options, overwrite=False, thread=0):
     # the log this command reports into; it writes its header as it is created

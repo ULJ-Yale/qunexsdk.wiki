@@ -1,7 +1,5 @@
 # Developer utilities and classes
 
-[TOC]
-
 QuNex ships a number of reusable classes and helper utilities that developers can build
 on when writing new commands, rather than re-implementing the same logic each time. This
 page collects them. It is intended to grow as more shared building blocks are documented.
@@ -39,26 +37,28 @@ log = gl.SessionLog(sinfo, options, "My pipeline")
 # a utility command instead receives its log, and opens with:
 # log = gl.log_or_console(_log)
 
-log.info("Processing 3 BOLD runs.")            # Processing 3 BOLD runs.
-log.blank()                                    # a blank line
+log.info("Processing 3 BOLD runs.")  # Processing 3 BOLD runs.
+log.blank()  # a blank line
 
-log.step("checking the data")                  # ---> checking the data
-log.detail(f"found {path}")                    #      ... found /studies/...
-log.warning("no fieldmap, using the default")  # ---> WARNING: no fieldmap, using the default
-log.error(f"{path} does not exist!")           # ---> ERROR: /studies/... does not exist!
+log.step("checking the data")  # ---> checking the data
+log.detail(f"found {path}")  #      ... found /studies/...
+log.warning(
+    "no fieldmap, using the default"
+)  # ---> WARNING: no fieldmap, using the default
+log.error(f"{path} does not exist!")  # ---> ERROR: /studies/... does not exist!
 
-with log.section("preparing the BOLD runs"):   # ---> preparing the BOLD runs
-    log.detail("bold 1: rest")                 #           ... bold 1: rest
-                                               # the block is indented under the heading
+with log.section("preparing the BOLD runs"):  # ---> preparing the BOLD runs
+    log.detail("bold 1: rest")  #           ... bold 1: rest
+    # the block is indented under the heading
 
 log.action("Running", "FSL feat", options["run"])
-                                               # ---> Running FSL feat
-                                               # ---> Test running FSL feat   (under --test)
+# ---> Running FSL feat
+# ---> Test running FSL feat   (under --test)
 
-log.pipeline_command(command)                  # the assembled call, framed, one flag per line
-log.raw(str(errormessage))                     # verbatim: a tool's output, an exception's text
+log.pipeline_command(command)  # the assembled call, framed, one flag per line
+log.raw(str(errormessage))  # verbatim: a tool's output, an exception's text
 
-return log.finish("My pipeline completed")     # the summary, and the log itself
+return log.finish("My pipeline completed")  # the summary, and the log itself
 ```
 
 `log.error()` does more than choose a marker: it adds to the log's error count,

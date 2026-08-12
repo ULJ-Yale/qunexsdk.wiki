@@ -1,7 +1,5 @@
 # QuNex SDK documentation
 
-[TOC]
-
 ## Background
 
 The Quantitative Neuroimaging Environment & ToolboX ([QuNex](https://qunex.yale.edu)) integrates code developed in several programming languages that support a flexible and extensible framework for data organization, preprocessing, quality assurance and various analyses across neuroimaging modalities. The QuNex suite is flexible and can be updated by adding specific functions and units of code to support new command calls developed around its component tools.
