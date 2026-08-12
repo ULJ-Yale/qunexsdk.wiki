@@ -166,6 +166,29 @@ so a value of theirs this command cannot take was meant for another one and is
 dropped silently. A parameter written against the command itself is a mistake, and
 `dropped` names it so you can say so.
 
+**A run can refuse a batch tier outright.** `unset_batch_header_parameters` and
+`unset_batch_session_parameters` are run level parameters — in
+`gcs.extra_parameters`, so they never reach a command — that name what must not
+be taken from the header and from a session's own entry. Each accepts a name, a
+comma separated list, an array, a glob (`hcp_*`), `*` or `all`; matching is
+`gcs.is_unset`, `fnmatchcase` throughout.
+
+They exist because the header now reaches every command class, so a name two
+commands share is a value they share: `targetfile` is declared by four commands
+that write four different files.
+
+Two implementation points worth knowing before you touch this:
+
+* The header filter runs **twice in `gmri`, around
+  `check_deprecated_parameters`**. The names a header *states* and the names it
+  *contributes* are not the same set — `_log: study` contributes `log` **and**
+  `comlog_folders`, the second under a name nobody wrote — so filtering on both
+  sides is what makes either spelling work. The remap is idempotent, so
+  `merge_options` remapping again is a no-op.
+* The per-session filter lives in `gcs.update_options`, which `gp.run` alone
+  calls, so **only processing commands ever see that tier** and only they are
+  affected by unsetting it.
+
 **A recipe can say what a step is not to inherit**, in either of two spellings —
 `unset_parameters`, taking a name, a comma separated list or an array, or the name
 written with a leading `-` and no value. Both are read and removed by
