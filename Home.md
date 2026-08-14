@@ -39,14 +39,17 @@ Information for QuNex developers is provided in the following sections:
 * [How to write commit messages](Writing-commit-messages)
   Information on how to write commit messages.
 
-* [QuNex container development](QuNex-container-development)
-  Guide on QuNex container development, building and tagging.
-
 * [Read the Docs documentation deployment](Read-the-Docs-documentation-deployment)
   Guide on how to compile the Read the Docs documentation.
 
 * [Writing QuNex tutorials](Writing-QuNex-Tutorials)
   Template on how to write QuNex tutorials.
+
+* [QuNex container development](QuNex-container-development)
+  Guide on QuNex container development, building and tagging.
+
+* [Publishin containers and the qunex_container script](QuNex-container-publishing)
+  Guide on QuNex container publishing.
 
 ## QuNex whitepapers
 
