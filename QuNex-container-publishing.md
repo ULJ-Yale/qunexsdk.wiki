@@ -1,5 +1,3 @@
-The QuNex container framework supports both Apptainer (previously Singularity) and Docker deployments. Below is a brief overview of steps for how to build and tag a new container against a Docker registry. For any container development questions please email [zailyn.tamayo@yale.edu](mailto:zailyn.tamayo@yale.edu).
-
 # Publishing docker containers
 
 Containers are simply pushed into the official QuNex docker hub:
