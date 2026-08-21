@@ -1,0 +1,11 @@
+# The python modules QuNex imports when it starts. One name per line; a line
+# starting with '#' is a comment, an empty line is skipped.
+#
+# This file has to exist for any python command in this extension to be
+# importable at all -- QuNex only adds this folder to the python path when it
+# finds it. What it lists are the modules that have to be imported *eagerly*,
+# on every qunex call: the ones declaring parameters, flags or deprecations.
+# The modules holding the commands themselves need not be listed; QuNex
+# imports a command's module when the command is run.
+
+qx_example_options
