@@ -10,7 +10,8 @@ It contains one of everything:
 |---|---|
 | `python/qx_example_commands.py` | a Python **utility** command and a Python **processing** command |
 | `python/qx_example_options.py` | declaring parameters and flags with `arglist` and `flaglist` |
-| `python/qx_modules` | the file that makes an extension's Python code importable |
+| `python/qx_modules` | naming the modules QuNex imports on every call |
+| `qx_commands.yaml` | the built command listing, which ships with the example |
 | `matlab/example_matlab_greet.m` | a MATLAB command, called with positional arguments |
 | `bash/example_bash_greet.sh` | a bash script that is a QuNex command |
 | `bin/example_helper.sh` | a plain script, on `PATH`, that is **not** a QuNex command |
@@ -22,16 +23,18 @@ It contains one of everything:
 mkdir -p $HOME/qunex_extensions
 cp -r qx_example $HOME/qunex_extensions/
 
-# the scripts have to be executable
-chmod +x $HOME/qunex_extensions/qx_example/bin/*.sh
-chmod +x $HOME/qunex_extensions/qx_example/bash/*.sh
-
-# QUNEXEXTENSIONSFOLDERS names the folder *containing* qx_example
+# QUNEXEXTENSIONSFOLDERS names the folder *containing* qx_example. QuNex reads
+# it on every call, so nothing has to be sourced
 export QUNEXEXTENSIONSFOLDERS="$HOME/qunex_extensions"
-source $TOOLS/$QUNEXREPO/env/qunex_environment.sh
+```
 
-# build the registry, so QuNex knows which commands the extension offers
-qunex build_qx_registry
+That is all: the example ships with `qx_commands.yaml`, the listing that tells QuNex
+which commands it offers, already built. Rebuild it whenever you change a command's
+docstring:
+
+```bash
+# builds the extension registries and leaves the QuNex installation's own alone
+qunex build_qx_registry --build_core=no
 ```
 
 ## Running it
@@ -57,8 +60,9 @@ example_helper.sh    # not a QuNex command; on PATH under its own name
 Copy the folder, rename it to `qx_<yourname>`, and work outwards from
 `python/qx_example_commands.py`. Two things to remember as you do:
 
-* **Rebuild the registry** (`qunex build_qx_registry`) after any change to a command's
-  docstring — a new command, a rename, an edited `qx_command` block, or an edited
-  `Parameters:` entry. The registry, not the source, is what QuNex reads.
-* **Keep `python/qx_modules`.** Without it QuNex will not put your Python code on its
-  path, and your commands will be listed and then fail to import.
+* **Rebuild the registry** (`qunex build_qx_registry --build_core=no`) after any change
+  to a command's docstring — a new command, a rename, an edited `qx_command` block, or an
+  edited `Parameters:` entry. The registry, not the source, is what QuNex reads.
+* **Keep your parameter module listed in `python/qx_modules`.** Anything declaring
+  `arglist` or `flaglist` has to be imported before a command runs, and that file is what
+  asks QuNex to import it.

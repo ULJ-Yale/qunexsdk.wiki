@@ -10,8 +10,9 @@ says what a parameter *defaults to* and how its value is *read*, which is what
 a processing command needs: it is handed the whole options dictionary, and a
 parameter nobody declares here is missing from it unless the user names it.
 
-This module is listed in `qx_modules`, so QuNex imports it on every call and
-picks up the lists below.
+This module is listed in `qx_modules`, which is what makes QuNex import it on
+every call and pick up the lists below. A module that declares parameters has to
+be listed there; the modules holding the commands do not.
 """
 
 
@@ -27,13 +28,13 @@ def is_set(value):
     return value in (True, "yes", "true", "TRUE", "True", "1")
 
 
-# The parameters, each as [name, default, converter]. Exactly three elements:
-# QuNex reads defaults and applies converters for three-element entries only.
-# A one-element entry is a heading, used to group the listing.
+# The parameters, each as [name, default, converter], optionally followed by a
+# description that QuNex accepts and ignores. A one-element entry is a heading,
+# used to group the listing.
 arglist = [
     ["# ---- qx_example settings"],
-    ["example_name", "world", str],
-    ["example_greeting", "Hello", str],
+    ["example_name", "world", str, "Who to greet."],
+    ["example_greeting", "Hello", str, "The greeting to use."],
     ["example_times", 1, int],
     ["example_shout", False, is_set],
 ]
