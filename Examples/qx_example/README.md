@@ -33,8 +33,8 @@ which commands it offers, already built. Rebuild it whenever you change a comman
 docstring:
 
 ```bash
-# builds the extension registries and leaves the QuNex installation's own alone
-qunex build_qx_registry --build_core=no
+# rebuilds this extension's listing and leaves the QuNex installation's own alone
+qunex build_qx_extensions --extensions=example
 ```
 
 ## Running it
@@ -60,9 +60,11 @@ example_helper.sh    # not a QuNex command; on PATH under its own name
 Copy the folder, rename it to `qx_<yourname>`, and work outwards from
 `python/qx_example_commands.py`. Two things to remember as you do:
 
-* **Rebuild the registry** (`qunex build_qx_registry --build_core=no`) after any change
-  to a command's docstring — a new command, a rename, an edited `qx_command` block, or an
-  edited `Parameters:` entry. The registry, not the source, is what QuNex reads.
+* **Rebuild the registry** (`qunex build_qx_extensions --extensions=<yourname>`) after
+  any change to a command's docstring — a new command, a rename, an edited `qx_command`
+  block, or an edited `Parameters:` entry. The registry, not the source, is what QuNex
+  reads. If you lose track of what is installed, `qunex build_qx_extensions
+  --extensions=check` lists what QuNex can see and builds nothing.
 * **Keep your parameter module listed in `python/qx_modules`.** Anything declaring
   `arglist` or `flaglist` has to be imported before a command runs, and that file is what
   asks QuNex to import it.

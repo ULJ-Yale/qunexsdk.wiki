@@ -18,7 +18,7 @@ Two things have to be true, and that is all.
 * **QuNex has to be able to see the folder.** It looks in a fixed set of *search roots*
   on every call and takes every `qx_*` folder it finds there to be an extension.
 * **The registry has to know your commands.** It is built from the docstrings in your
-  code by `qunex build_qx_registry`, which writes a `qx_commands.yaml` into your
+  code by `qunex build_qx_extensions`, which writes a `qx_commands.yaml` into your
   extension folder. Nothing rebuilds it for you.
 
 From those two QuNex works out the rest by itself: it knows which folder each command
@@ -214,15 +214,37 @@ that lost its file modes fails with `Permission denied` rather than `command not
 # Building the registry
 
 ```bash
-qunex build_qx_registry --build_core=no
+# rebuild the registry of the extension called qx_example
+qunex build_qx_extensions --extensions=example
 ```
 
-This builds a registry for every extension found and leaves the QuNex installation's own
-registry alone, which is what you want as an extension author and what a read-only
-installation requires. Drop the parameter to rebuild the suite's registry as well. Run it
-after every change to a command's declaration — a new or removed command, a rename, or an
-edit to the `qx_command` block, the call line, the description or the `Parameters:`
-entries.
+This builds the registry of the extensions you name and leaves the QuNex installation's
+own registry alone, which is what you want as an extension author and what a read-only
+installation — a shared cluster install, or a container — requires. Run it after every
+change to a command's declaration: a new or removed command, a rename, or an edit to the
+`qx_command` block, the call line, the description or the `Parameters:` entries.
+
+You have to name what to build. Give the name with or without the `qx_` prefix, give
+several separated by commas, or give `all` for every extension QuNex can find:
+
+```bash
+qunex build_qx_extensions --extensions=qx_example,mytools   # two of them
+qunex build_qx_extensions --extensions=all                  # all of them
+```
+
+`--extensions=check` builds nothing and lists what QuNex can see instead — each
+extension, the search root it was found under, and whether it has a registry yet. That is
+the quickest way to confirm QuNex is looking where you think it is:
+
+```
+--> Extensions QuNex can see (2):
+    qx_example  /opt/qx_extensions/qx_example  [registry built]
+    qx_mytools  /opt/qx_extensions/qx_mytools  [no registry yet]
+```
+
+`build_qx_registry` is the command underneath, and it rebuilds the suite's own registry
+as well as the extensions'. You want it when you are working on QuNex itself, not when
+you are working on an extension.
 
 The registry is written beside your code, as `qx_commands.yaml` in the extension folder,
 and holds paths relative to that folder. It travels with the extension: build it once and
@@ -235,12 +257,59 @@ absence:
 --> Leaving the core command registry as it is: /opt/qunex/qx_commands.yaml
     -> registering qx_example_commands.example_hello
 ...
---> In addition to core, built 1 extension registries:
+--> Built 1 extension registry:
     - extension:example: /home/user/qunex_extensions/qx_example/qx_commands.yaml
 ```
 
 A command is excluded when its docstring has no call line, no `qx_command` block, or no
 `type:`. A duplicate command name or alias **within** one registry stops the build.
+
+# Developing in a container
+
+Nearly everyone runs QuNex from a container, so it is worth setting your extension up to
+be worked on that way from the start. Bind the folder that *holds* your `qx_*` folder
+onto `/opt/qx_extensions`, which is `$TOOLS/qx_extensions` inside the container and one
+of the roots QuNex always searches:
+
+```bash
+# the extension lives on the host and is bound in; nothing is set up inside
+qunex_container --interactive \
+    --container=/path/to/qunex_suite-latest.sif \
+    --bind=/home/user/qunex_extensions:/opt/qx_extensions
+```
+
+From there the cycle is the ordinary one. Edit the code on the host, rebuild inside the
+container, run the command:
+
+```bash
+qunex build_qx_extensions --extensions=example
+qunex example_hello --example_name=Container
+```
+
+The registry is written beside your code, and your code is on a bound folder, so the
+rebuild lands on the host and the next container you start already has it.
+
+What you cannot do is rebuild the **suite's** registry. It lives on the container image,
+which is read-only, and `build_qx_registry` says so rather than failing obscurely:
+
+```
+---> ERROR in completing build_qx_registry:
+     Registry location is not writable
+     ...
+         qunex build_qx_extensions --extensions=<name>
+```
+
+Nothing about registering an extension needs it, which is why `build_qx_extensions` is
+the command to reach for. The same message appears if the extension folder itself is
+read-only — an extension baked into an image rather than bound in — and the answer there
+is to bind it in from the host.
+
+Two container properties shape the rest. The environment is sourced once, when the
+container starts, and cannot be sourced again, so an extension installed afterwards will
+not have its variables or its `bin` folder in your shell; QuNex finds its commands
+anyway, because it reads the search roots on every call. And an extension bound in
+*before* the container starts is registered by the environment as usual, so its `bin`
+scripts are callable at the prompt too.
 
 # Overriding a QuNex command
 
@@ -265,7 +334,8 @@ implementation is active.
 
 | Symptom | Cause |
 |---|---|
-| `Requested command is not supported` | The registry does not have the command: `build_qx_registry` not run, or the command not registered — check the build output. If nothing was found at all, `QUNEXEXTENSIONSFOLDERS` is probably naming the extension rather than the folder containing it. |
+| `Requested command is not supported` | The registry does not have the command: `build_qx_extensions` not run, or the command not registered — check the build output. If nothing was found at all, `QUNEXEXTENSIONSFOLDERS` is probably naming the extension rather than the folder containing it; `qunex build_qx_extensions --extensions=check` lists what QuNex can actually see. |
+| `Registry location is not writable` | The registry cannot be written where it has to go. For the suite's own registry that is normal inside a container, and the message names `build_qx_extensions` as what to run instead. For an extension it means the extension folder itself is read-only — bind it in from the host rather than building it onto a container image. |
 | `WARNING: extensions folder '...' does not exist` | `QUNEXEXTENSIONSFOLDERS` names a folder that is not there. QuNex skips it and carries on with the other roots. |
 | `ModuleNotFoundError: No module named '...'` | Something your command imports is missing. If the name is one of your own modules, the registry describes source that has moved — rebuild. If it is a third-party package, install it into the Python environment QuNex runs under. |
 | `KeyError` on your own parameter | A processing command read a parameter from `options` with no `arglist` entry — or with one in a module that `qx_modules` does not name, so QuNex never imported it. |
