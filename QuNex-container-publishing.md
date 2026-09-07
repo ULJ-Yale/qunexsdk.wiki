@@ -15,8 +15,8 @@ Singularity/Apptainer .sif images are uploaded to MBLab's pooh server:
 ``` bash
 USER=<pooh_username>
 TAG=<QuNex version tag>
-scp -O -P 52555 ${QX_CONTAINERS}/qunex_suite-${TAG}.sif ${USER}$@pooh.mblab.si:/volume1/web/jd/qunex/
-scp -O -P 52555 ${QX_CONTAINERS}/qunex_suite-${TAG}_fs8.sif ${USER}@pooh.mblab.si:/volume1/web/jd/qunex/
+scp -O -P 52555 ${QX_CONTAINERS}/qunex_suite-${TAG}.sif ${USER}$@pooh.mblab.si:/volume1/web/qunex/
+scp -O -P 52555 ${QX_CONTAINERS}/qunex_suite-${TAG}_fs8.sif ${USER}@pooh.mblab.si:/volume1/web/qunex/
 ```
 
 # Publishing the qunex_container script
@@ -25,5 +25,5 @@ The `qunex_container` script is uploaded to MBLab's pooh server:
 
 ``` bash
 USER=<pooh_username>
-scp -O -P 52555 /opt/software/qunex/bin/qunex_container ${USER}@pooh.mblab.si:/volume1/web/jd/qunex/
+scp -O -P 52555 /opt/software/qunex/bin/qunex_container ${USER}@pooh.mblab.si:/volume1/web/qunex/
 ```
