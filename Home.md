@@ -51,7 +51,7 @@ Information for QuNex developers is provided in the following sections:
 * [QuNex container development](QuNex-container-development)
   Guide on QuNex container development, building and tagging.
 
-* [Publishin containers and the qunex_container script](QuNex-container-publishing)
+* [Publishing containers and the qunex_container script](QuNex-container-publishing)
   Guide on QuNex container publishing.
 
 ## QuNex whitepapers
