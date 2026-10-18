@@ -1,0 +1,8 @@
+[project]
+name = "qx_example"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "pyfiglet>=1.0",              # not in QuNex's environment at all
+    "termcolor>=3.2",             # QuNex has 3.1.0, too old for this extension
+]

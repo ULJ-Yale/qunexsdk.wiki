@@ -1,8 +1,23 @@
 version: 1
-generated_at: '2026-08-21T20:20:13.607985+00:00'
+generated_at: '2026-10-18T10:41:00.705487+00:00'
 source:
     id: extension:example
 commands:
+-   name: example_banner
+    aliases: []
+    path: qx_example_banner.example_banner
+    language: python
+    call: example_banner [--example_name=<name>]
+    description: Greets whoever is named in large letters, using packages the extension installs for itself.
+    type: utility
+    args:
+    -   name: example_name
+        type: str
+        default: world
+        description: Who to greet.
+    options: []
+    returns: []
+    origin: extension:example
 -   name: example_bash_greet
     aliases: []
     path: example_bash_greet.sh

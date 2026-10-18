@@ -11,6 +11,9 @@ It contains one of everything:
 | `python/qx_example_commands.py` | a Python **utility** command and a Python **processing** command |
 | `python/qx_example_options.py` | declaring parameters and flags with `arglist` and `flaglist` |
 | `python/qx_modules` | naming the modules QuNex imports on every call |
+| `python/qx_example_banner.py` | a command that needs Python packages QuNex does not provide |
+| `pyproject.toml` | declaring those packages, for `install_qx_extension_dependencies` |
+| `.gitignore` | keeping the installed packages, under `lib/python*`, out of version control |
 | `qx_commands.yaml` | the built command listing, which ships with the example |
 | `matlab/example_matlab_greet.m` | a MATLAB command, called with positional arguments |
 | `bash/example_bash_greet.sh` | a bash script that is a QuNex command |
@@ -54,6 +57,24 @@ qunex example_bash_greet --example_name=QuNex
 
 example_helper.sh    # not a QuNex command; on PATH under its own name
 ```
+
+`example_banner` needs two Python packages QuNex does not provide as it stands, and
+stops with an error naming them until they are installed. Installing them needs network
+access to the Python package index:
+
+```bash
+# installs pyfiglet, and a newer termcolor, into qx_example/lib/python<version>-<id>;
+# they are used by this extension's commands only
+qunex install_qx_extension_dependencies --extensions=example
+
+qunex example_banner --example_name=QuNex
+
+# reports what is installed, and anything at odds
+qunex check_qx_extensions --extensions=example
+```
+
+Inside a container, run the install through the container as well: each QuNex
+installation keeps a package folder of its own.
 
 ## Using it as a starting point
 
