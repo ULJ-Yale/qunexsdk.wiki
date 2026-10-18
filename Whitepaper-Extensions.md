@@ -9,8 +9,8 @@ this afternoon.
 
 This paper explains how that works, end to end: what an extension is made of, how QuNex
 finds one, how your commands and their parameters are declared, what happens on the way
-from a command line to your function, and how an extension can replace a command that
-QuNex itself provides.
+from a command line to your function, how an extension brings Python packages QuNex
+does not have, and how an extension can replace a command that QuNex itself provides.
 
 It is written for developers who are about to write or maintain an extension, and it
 assumes no previous acquaintance with the extension code. Two shorter documents sit
@@ -29,7 +29,8 @@ An extension is a directory whose name begins with `qx_`, placed somewhere QuNex
 Inside it are up to three folders of code — `python`, `matlab` and `bash` — plus a couple
 of optional ones. That is the whole of it. There is no manifest to write, no
 registration call to make, and no installation step beyond putting the folder in place
-and running one command.
+and running one command — or two, if the extension needs Python packages QuNex does not
+have.
 
 What makes a function inside that folder a QuNex command is its **docstring**. A
 function whose docstring carries a `.. qx_command:` block is a command; a function
@@ -61,7 +62,9 @@ that merged list decides whether `qunex my_command` is a command at all.
 
 Everything else follows from those two. A registry is read from a known place, so QuNex
 knows which folder each command came from, and it uses that to find the code: your
-Python modules are put on the Python path, your MATLAB folder is added to `MATLABPATH`
+Python modules are put on the Python path — and, when one of your Python commands runs,
+so are the Python packages your extension has installed for itself (see
+[section 6](#python-packages-of-your-own)) — your MATLAB folder is added to `MATLABPATH`
 for the duration of a MATLAB call, and your bash scripts are looked up under your own
 `bash` folder. Your extension's `bin` folder goes on `PATH`, and `<EXT>PATH`, `<EXT>LIB`
 and `<EXT>BIN` are set, for the QuNex process and everything it starts. None of that
@@ -126,7 +129,10 @@ WARNING: extensions folder '/data/shared/qx_extensions' does not exist or is not
 
 The order of the roots matters when the same extension name appears in more than one of
 them: the later root wins. That gives you a way to try a modified copy of a shared
-extension without touching the shared one.
+extension without touching the shared one. The winning copy is used whole — its
+registry, its `python` folder on the Python path, its package folder — and the copy it
+overrides is not used at all, so a command is always listed from and imported from the
+same folder.
 
 > An older spelling of this variable, `QUNEXEXTENSIONFOLDERS` — without the second `S` —
 > is still read, so an installation that sets it keeps working. It prints a notice
@@ -265,6 +271,7 @@ compulsory — an extension with nothing but a `python` folder is perfectly vali
 ```
 qx_example/
 ├── qx_commands.yaml          # the registry, written for you by build_qx_extensions
+├── pyproject.toml            # optional: the Python packages your commands depend on
 ├── python/
 │   ├── qx_modules            # optional: modules QuNex imports on every call
 │   ├── qx_example_options.py # the parameters the commands take
@@ -277,12 +284,17 @@ qx_example/
 ├── bin/
 │   └── example_helper.sh     # plain scripts, on PATH, not QuNex commands
 └── lib/                      # anything else your code needs; exported as <EXT>LIB
+    └── python3.12-bc0b37a1/  # Python packages installed for one QuNex installation
 ```
 
 **`qx_commands.yaml`** is generated. You never write or edit it, and you do not need to
 read it, although it is plain YAML and reading it is a good way to check that a command
 was registered the way you meant. It is described in
 [section 7](#7-building-the-registry).
+
+**`pyproject.toml`** is the standard Python project file. QuNex reads one thing from it:
+the list of Python packages your commands need that QuNex itself may not have. It is
+optional, and covered in [section 6](#python-packages-of-your-own).
 
 **`python/`** holds Python commands and Python library code. The folder is put on the
 Python path for you, and `qx_modules` — an optional file naming the modules QuNex should
@@ -297,9 +309,12 @@ your MATLAB code is organised into subfolders, list them — one per line, relat
 that are not. The distinction is genuine and is explained in
 [section 8](#8-matlab-and-bash-commands).
 
-**`lib/`** has no special meaning beyond being exported as `<EXT>LIB`. Templates,
-reference data, compiled helpers — anything your commands need at run time can live
-there.
+**`lib/`** is exported as `<EXT>LIB`. Templates, reference data, compiled helpers —
+anything your commands need at run time can live there. The one name QuNex itself uses
+inside it is `python<version>-<id>`: the folders that
+`install_qx_extension_dependencies` fills with your Python packages, one for each QuNex
+installation that runs the extension. They are generated, so leave them out of version
+control — a line `lib/python*` in the extension's `.gitignore` does it.
 
 # 5. A command is a docstring
 
@@ -452,6 +467,12 @@ module when the command is run, so naming it here only makes every unrelated cal
 little slower. And an extension that declares no parameters of its own needs no
 `qx_modules` file at all — its commands are found, imported and run without one.
 
+Because these modules are imported before QuNex knows which command it is going to run,
+they may use only the Python packages QuNex itself has — not the ones your extension
+installs for its own commands, which are described in the next section and are only
+made available once one of those commands is chosen. A parameter declaration rarely
+needs more than the standard library anyway.
+
 ## Using QuNex's own library
 
 Your extension's code can import from the QuNex Python library directly:
@@ -464,6 +485,224 @@ import qx_utilities.general.exceptions as ge       # CommandError, CommandFailed
 The suite's `python` folder is already on the path by the time your module is imported,
 so no path manipulation is needed. [Developer utilities and classes](Developer-utilities)
 describes what is available.
+
+## Python packages of your own
+
+Your Python commands run inside QuNex's own Python process, so they can import anything
+QuNex's Python environment has: numpy, scipy, nibabel, pandas, and the rest of what the
+suite is built on. Sooner or later an extension needs something that environment does
+not have — a package specific to your field, or a newer version of one QuNex has at an
+older one. QuNex gives every extension a place to keep such packages, and a command that
+fills it.
+
+Three ideas carry everything in this section:
+
+* **You declare** the packages in a `pyproject.toml` at the root of the extension.
+* **`qunex install_qx_extension_dependencies`** installs what QuNex does not already
+  provide into a folder inside the extension, `lib/python<version>-<id>`.
+* **QuNex puts that folder on the Python path when one of your commands runs**, and only
+  then. Your commands see your packages; QuNex's own commands, and every other
+  extension's, never do.
+
+### Declaring the packages
+
+The declaration is the `dependencies` list in the `[project]` table of a `pyproject.toml`
+at the extension's root — the standard place a Python project lists what it needs, so the
+same file serves your own development tools (an editor, a test runner, `uv` or `pip`) and
+QuNex at once:
+
+```toml
+# qx_example/pyproject.toml
+[project]
+name = "qx_example"               # required by the format; QuNex does not read it
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "pyfiglet>=1.0",              # a package QuNex does not have
+    "termcolor>=3.2",             # QuNex has this one, but at 3.1.0
+]
+```
+
+Each entry is an ordinary requirement string, exactly as pip accepts it: a package name,
+optionally with a version range, extras (`package[extra]`) and an environment marker
+(`; sys_platform == "linux"`). QuNex reads `[project].dependencies` and nothing else from
+the file — optional dependency groups and lock files are your own tools' business.
+
+Write the **real minimum version** your code needs. The install keeps QuNex's version of
+a package whenever it falls within the range you declared, so a range looser than what
+your code actually uses passes the install and then fails when the command runs. If your
+code needs a feature that appeared in 2.12, declare `>=2.12`, not `>=2`.
+
+An extension without a `pyproject.toml`, or with an empty `dependencies` list, has
+nothing to install, and everything in the rest of this section passes it by.
+
+### Installing them
+
+One command installs the packages, for whichever extensions you name:
+
+```bash
+# install what qx_example declares; 'all' covers every extension QuNex can see
+qunex install_qx_extension_dependencies --extensions=example
+```
+
+`--extensions` takes the same names as `build_qx_extensions`: with or without the `qx_`
+prefix, several separated by commas, or `all`. For each extension it reports what it
+installed, where, and for which Python:
+
+```
+--> qx_example: /home/user/qunex_extensions/qx_example
+    Installed into /home/user/qunex_extensions/qx_example/lib/python3.12-bc0b37a1, for /opt/miniconda/envs/qunex/bin/python:
+      pyfiglet==1.0.4
+      termcolor==3.3.0
+    These replace QuNex's own version, for the commands of qx_example only:
+      termcolor 3.1.0 -> 3.3.0
+```
+
+What happens underneath is worth knowing, because it explains both what ends up in the
+folder and when the install refuses:
+
+1. **Resolve against QuNex.** The command asks pip what it would install into QuNex's
+   own environment to satisfy your list, with every package QuNex has pinned at the
+   version it has. That is a dry run: nothing is installed yet. Pinning makes pip choose
+   versions of the new packages that work with what QuNex already has, so the plan
+   contains only what QuNex lacks — `pyfiglet` above, and none of numpy, scipy and the
+   rest that it shares with QuNex.
+2. **If that is impossible, resolve again without the pins.** When your list needs a
+   version QuNex does not have — `termcolor>=3.2` against QuNex's 3.1.0 — the pinned
+   resolution fails, and the command asks pip again with QuNex's versions free to move.
+   pip then changes only what it has to. Every package that ends up replacing one of
+   QuNex's is listed in the report, with QuNex's version and yours.
+3. **Install into a staging folder.** What the plan contains is installed, and only
+   that, into a fresh folder beside the existing one.
+4. **Check that nothing breaks.** If anything replaces a QuNex package, the command runs
+   `pip check` with the staging folder in front of QuNex's packages and compares it with
+   a plain `pip check`. A problem that appears only with your packages in front — one of
+   QuNex's own packages that requires the version you are replacing — fails the install
+   and names the package. Problems QuNex's environment has on its own are not blamed on
+   you.
+5. **Swap.** The staging folder replaces the old folder, and a small stamp file,
+   `.qunex_environment`, records which set of QuNex's packages it was resolved against.
+
+If any step fails, the previous folder is left exactly as it was. Running the command
+again re-resolves from scratch and replaces the folder, which is what to do after you
+change the list or QuNex is updated.
+
+Two other outcomes are possible, and both say so:
+
+```
+    No dependencies declared in pyproject.toml, nothing to install.
+```
+
+```
+    QuNex provides every dependency, nothing to install.
+```
+
+In the second case, a package folder left over from an earlier install is removed, since
+nothing needs it any more.
+
+The command uses QuNex's own Python and pip, and keeps the rest of your environment, so
+pip's configuration — a package index mirror, a proxy — applies as it would to any pip
+call. It needs network access to that index.
+
+### Where they go
+
+The folder is named after two things: the Python version, because a compiled package
+built for one version does not load in another, and a short identifier of where that
+Python is installed. On a host with QuNex's Python under `/opt/miniconda/envs/qunex`
+the folder is `lib/python3.12-bc0b37a1`; the same extension bound into a container, whose
+Python sits elsewhere, gets `lib/python3.12-b463b1d5` beside it.
+
+So **each QuNex installation that runs the extension has a folder of its own, and fills
+it itself.** A host and a container both on Python 3.12 still have different packages —
+the container's environment was built without knowing which extensions would run in it,
+and what QuNex lacks there is not what it lacks on the host. To use an extension in a
+container, run the install through the container as well:
+
+```bash
+# the extension root is bound in, and must be writable: the install writes into it
+qunex_container install_qx_extension_dependencies --extensions=example \
+    --container=/path/to/qunex_suite-latest.sif \
+    --bind=/home/user/qunex_extensions:/opt/qx_extensions
+```
+
+The packages land in the bound folder on the host, under the container's own folder
+name, and the container image itself is never changed. Folders of installations you no
+longer use stay until you delete them; `check_qx_extensions` lists them.
+
+### When the packages are on the path
+
+QuNex puts an extension's package folder on the Python path at one moment only: when it
+is about to import the module holding one of that extension's commands. The folder goes
+**in front of** QuNex's own installed packages and behind the Python standard library,
+which is what lets a version you installed win over QuNex's.
+
+That is safe because every QuNex command runs in a process of its own — a recipe's
+steps included. The replacement version reaches your commands, in their processes, and
+nothing else: QuNex's own commands always run with QuNex's versions, and another
+extension's commands see only that extension's folder.
+
+Two practical consequences follow for how you write your code:
+
+* **Import your dependencies at the top of the command's module**, as
+  `qx_example_banner.py` does in [section 11](#give-it-a-dependency). That import
+  happens as the command is dispatched, which is when QuNex can tell a missing package
+  apart from a bug, and say what to do about it (below).
+* **Keep them out of the modules named in `qx_modules`.** Those are imported on every
+  call, before any folder is added, as [`qx_modules`](#qx_modules) describes. A module
+  there that imports one of your packages fails to load, and QuNex says why, on the
+  error stream:
+
+  ```
+  WARNING: Could not import extension module /home/user/qunex_extensions/qx_example/python/qx_example_banner: No module named 'pyfiglet'. Modules listed in qx_modules may use only the packages QuNex itself has; 'pyfiglet' is not one of them. Import it where the command that needs it runs.
+  ```
+
+### What a command reports at run time
+
+Three situations are caught when one of your commands is dispatched.
+
+**A package is missing.** When the command's module cannot import a package — not one
+of your own modules, but a dependency — QuNex stops the command with an error naming
+the package, the command to run, and the folder it would go into:
+
+```
+---> ERROR in completing example_banner at load_python_callable:
+     Extension 'example' needs the python package providing 'pyfiglet', which is not installed
+     Install the extension's dependencies with: qunex install_qx_extension_dependencies --extensions=example
+     They go into /home/user/qunex_extensions/qx_example/lib/python3.12-bc0b37a1, for this interpreter (/opt/miniconda/envs/qunex/bin/python).
+```
+
+This is what a user sees after installing an extension and forgetting the install, and
+also inside a container whose folder has not been filled yet — the host's folder is
+there, but it belongs to another installation and is not used.
+
+**QuNex has changed since the install.** The folder's stamp is compared with QuNex's
+packages as they are now. If they differ — QuNex was updated, or the folder was filled
+by another installation and copied over — the command still runs, after one warning:
+
+```
+WARNING: the python packages of extension 'example' were installed for a different set of QuNex's packages than this one. If its commands fail, reinstall them with: qunex install_qx_extension_dependencies --extensions=example
+```
+
+The packages often still work, which is why this does not stop anything. A folder
+without a stamp — one you filled by hand — is used as it is, without the comparison.
+
+**A package of yours is already imported.** A few packages are imported by QuNex
+itself before it dispatches any command, and a module that is already in memory cannot
+be swapped for another version in the same process. If your folder holds a version of
+one of those, the command stops rather than running with a mixture:
+
+```
+---> ERROR in completing example_banner at load_python_callable:
+     Extension 'example' brings its own version of <package>, already imported in this process
+     A package that is imported before the command is dispatched can not be replaced. Remove it from <folder> or report this as a QuNex issue.
+```
+
+This is rare; if you meet it, it is worth reporting, so the import can be moved later in
+QuNex.
+
+`qunex check_qx_extensions` looks at all of this — and at clashes between extensions —
+on request, without running anything. It is described in
+[section 12](#asking-qunex-what-is-wrong).
 
 # 7. Building the registry
 
@@ -496,6 +735,7 @@ extensions it built:
 
 ```
 --> Leaving the core command registry as it is: /opt/qunex/qx_commands.yaml
+    -> registering qx_example_banner.example_banner
     -> registering qx_example_commands.example_hello
        adding options: ['batchfile', 'sessionsfolder', 'example_greeting', 'example_shout']
     -> registering qx_example_commands.example_greet_sessions
@@ -962,6 +1202,7 @@ qunex --a | grep example
 ```
 
 ```
+- example_banner: Greets whoever is named in large letters, using packages the extension installs for itself.
 - example_bash_greet: Greets whoever is named, from a bash script.
 - example_greet_sessions: Greets every session in the batch file, once per session.
 - example_hello: Greets whoever is named -- the smallest useful command an extension can ship.
@@ -981,7 +1222,7 @@ it:
 qunex build_qx_extensions --extensions=example
 ```
 
-Its output is the listing shown in [section 7](#7-building-the-registry): four commands
+Its output is the listing shown in [section 7](#7-building-the-registry): five commands
 registered, one extension registry written, and the QuNex installation's own registry
 left alone.
 
@@ -1129,9 +1370,156 @@ At your own shell prompt it is on the path only if `qunex_environment.sh` was so
 with the extension already in place; otherwise add
 `$HOME/qunex_extensions/qx_example/bin` to `PATH` yourself.
 
+## Give it a dependency
+
+One command in the example, `example_banner`, needs two Python packages that QuNex does
+not provide as it stands: `pyfiglet`, which QuNex does not have at all, and `termcolor`
+at 3.2 or later, which QuNex has at 3.1.0. It is there to show the package mechanism of
+[section 6](#python-packages-of-your-own) at work, and to let you try it on your own
+installation.
+
+The extension declares the two packages in `qx_example/pyproject.toml`:
+
+```toml
+[project]
+name = "qx_example"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "pyfiglet>=1.0",              # not in QuNex's environment at all
+    "termcolor>=3.2",             # QuNex has 3.1.0, too old for this extension
+]
+```
+
+and the command that uses them sits in a module of its own,
+`qx_example/python/qx_example_banner.py`, importing them at the top:
+
+```python
+import pyfiglet                        # imported when the command is dispatched,
+from termcolor import colored          # after QuNex has put the folder on the path
+
+
+def example_banner(example_name="world"):
+    """
+    ``example_banner [--example_name=<name>]``
+
+    Greets whoever is named in large letters, using packages the extension
+    installs for itself.
+
+    ..  qx_command:
+        type: utility
+
+    Parameters:
+        --example_name (str, default 'world'):
+            Who to greet.
+    """
+
+    print(colored(pyfiglet.figlet_format("Hello, %s!" % example_name), "cyan"))
+```
+
+The command is in the registry the example ships with, so it is listed and dispatched
+like the others. Run it straight after copying the example in, before installing
+anything, and QuNex says exactly what is missing and what to do:
+
+```bash
+qunex example_banner --example_name=QuNex
+```
+
+```
+---> Command example_banner is provided by extension example
+
+---> Parameters for example_banner
+
+     parameter      source         value
+     -----------------------------------
+     example_name   command line   QuNex
+     -----------------------------------
+
+
+---> ERROR in completing example_banner at load_python_callable:
+     Extension 'example' needs the python package providing 'pyfiglet', which is not installed
+     Install the extension's dependencies with: qunex install_qx_extension_dependencies --extensions=example
+     They go into /home/user/qunex_extensions/qx_example/lib/python3.12-bc0b37a1, for this interpreter (/opt/miniconda/envs/qunex/bin/python).
+```
+
+So install them:
+
+```bash
+qunex install_qx_extension_dependencies --extensions=example
+```
+
+```
+--> qx_example: /home/user/qunex_extensions/qx_example
+    Installed into /home/user/qunex_extensions/qx_example/lib/python3.12-bc0b37a1, for /opt/miniconda/envs/qunex/bin/python:
+      pyfiglet==1.0.4
+      termcolor==3.3.0
+    These replace QuNex's own version, for the commands of qx_example only:
+      termcolor 3.1.0 -> 3.3.0
+```
+
+`pyfiglet` was added; `termcolor` 3.3.0 replaces QuNex's 3.1.0, but only for
+`qx_example`'s commands. The folder holds exactly those two packages, their metadata,
+and the stamp:
+
+```
+qx_example/lib/python3.12-bc0b37a1/
+├── .qunex_environment            # what the folder was resolved against
+├── bin/                          # pyfiglet's command-line script
+├── pyfiglet/
+├── pyfiglet-1.0.4.dist-info/
+├── termcolor/
+└── termcolor-3.3.0.dist-info/
+```
+
+And now the command runs:
+
+```bash
+qunex example_banner --example_name=QuNex
+```
+
+```
+---> Command example_banner is provided by extension example
+...
+-----------------------------------------
+ _   _      _ _           ___        _   _           _
+| | | | ___| | | ___     / _ \ _   _| \ | | _____  _| |
+| |_| |/ _ \ | |/ _ \   | | | | | | |  \| |/ _ \ \/ / |
+|  _  |  __/ | | (_) |  | |_| | |_| | |\  |  __/>  <|_|
+|_| |_|\___|_|_|\___( )  \__\_\\__,_|_| \_|\___/_/\_(_)
+                    |/
+
+-----------------------------------------
+
+---> Successful completion of task
+```
+
+Finally, ask QuNex to look over what is installed:
+
+```bash
+qunex check_qx_extensions --extensions=example
+```
+
+```
+--> QuNex's python packages
+    tensorflow 2.19.0 has requirement numpy<2.2.0,>=1.26.0, but you have numpy 2.4.6.
+    ...
+
+--> qx_example: /home/user/qunex_extensions/qx_example
+    replaces, for its own commands: termcolor 3.1.0 -> 3.3.0
+    nothing to report
+
+--> Across extensions
+    nothing to report
+```
+
+The first block is about QuNex's own environment and has nothing to do with the
+extension; the second confirms that the replacement is known and breaks nothing.
+
 # 12. When something does not work
 
-Four failures account for most of the trouble, and each has a distinctive symptom.
+A handful of failures account for most of the trouble, and each has a distinctive
+symptom. When the symptom does not point anywhere obvious, `check_qx_extensions`,
+described at the end of this section, looks over everything at once.
 
 **"Requested command is not supported."**
 
@@ -1146,17 +1534,70 @@ output for your command's name, and check the docstring for the call line and th
 the thing to check: `QUNEXEXTENSIONSFOLDERS` must name the folder *containing*
 `qx_example`, not `qx_example` itself.
 
+**"Extension ... needs the python package providing ..."**
+
+```
+---> ERROR in completing example_banner at load_python_callable:
+     Extension 'example' needs the python package providing 'pyfiglet', which is not installed
+     Install the extension's dependencies with: qunex install_qx_extension_dependencies --extensions=example
+     They go into /home/user/qunex_extensions/qx_example/lib/python3.12-bc0b37a1, for this interpreter (/opt/miniconda/envs/qunex/bin/python).
+```
+
+The command's module imports a package that neither QuNex nor the extension's package
+folder for this installation has. Run the command the message names. If the package is
+not in `pyproject.toml`, add it there first. Inside a container, the install has to be
+run through the container — the host's folder is a different one.
+
 **`ModuleNotFoundError`**
 
 ```
-ModuleNotFoundError: No module named 'nibabel'
+ModuleNotFoundError: No module named 'qx_example_greetings'
 ```
 
-The command was found and dispatched, and something it imports was not there. Read the
-module name in the message: if it is one of your own, the registry is describing source
-that has since been renamed or moved, and a rebuild fixes it. If it is a third-party
-package, your extension depends on something the QuNex installation does not have, and
-it has to be installed into the Python environment QuNex runs under.
+The command was found and dispatched, and one of the extension's **own** modules was not
+there: the registry is describing source that has since been renamed or moved, and a
+rebuild fixes it. A bare `ModuleNotFoundError` naming a third-party package means the
+import happened inside a function rather than at the top of the command's module, after
+QuNex could have explained it; the cause and the cure are the ones above.
+
+**The install stops: "can not be resolved"**
+
+```
+---> ERROR in completing install_qx_extension_dependencies:
+     The dependencies of qx_example can not be resolved
+     Collecting pyfiglet>=1.0
+     ...
+     ERROR: Could not find a version that satisfies the requirement termcolor>=99 (from versions: 0.1, ..., 3.2.0, 3.3.0)
+     ERROR: No matching distribution found for termcolor>=99
+```
+
+No set of versions satisfies the declared list, even with QuNex's own versions free to
+change. The lines after the first are pip's own account; the last of them names the
+requirement at fault. Correct it in `pyproject.toml` and run the install again. The
+package folder from the previous install is untouched.
+
+**The install stops: "would break packages QuNex has"**
+
+The resolution worked, but one of the versions the extension needs in place of QuNex's
+is one another QuNex package does not accept. The lines that follow are `pip check`'s,
+naming the QuNex package and the version it requires. Loosen the extension's
+requirement to a range that includes that version, if the code allows it.
+
+**"installed for a different set of QuNex's packages"**
+
+```
+WARNING: the python packages of extension 'example' were installed for a different set of QuNex's packages than this one. If its commands fail, reinstall them with: qunex install_qx_extension_dependencies --extensions=example
+```
+
+A warning, not a failure: the command runs. QuNex's packages have changed since the
+install. Reinstalling re-resolves against what QuNex has now and makes the warning go
+away.
+
+**"Modules listed in qx_modules may use only the packages QuNex itself has"**
+
+A module named in `qx_modules` imports one of the extension's own packages. Move that
+import into the module of the command that needs it — see
+[When the packages are on the path](#when-the-packages-are-on-the-path).
 
 **`KeyError` on one of your own parameters**
 
@@ -1182,6 +1623,71 @@ to the `Parameters:` block, and rebuild the registry — the registry, not the s
 what the check reads, so a parameter you added this minute is not accepted until the
 build has run.
 
+## Asking QuNex what is wrong
+
+Nothing about extensions is checked for conflicts while QuNex runs a command; that would
+cost every call something for problems that are rare. Instead, one command looks over
+everything on request:
+
+```bash
+# name the extensions to check, or give 'all'
+qunex check_qx_extensions --extensions=all
+```
+
+Run it after installing or updating an extension, and whenever an extension's command
+fails in a way that does not explain itself. It changes nothing and always completes. Its
+report has three parts, and each finding carries the command that addresses it. Here is
+`qx_example` from [section 11](#give-it-a-dependency) before its packages were
+installed:
+
+```
+--> QuNex's python packages
+    tensorflow 2.19.0 has requirement numpy<2.2.0,>=1.26.0, but you have numpy 2.4.6.
+    ...
+
+--> qx_example: /home/user/qunex_extensions/qx_example
+    pyfiglet is not installed; run: qunex install_qx_extension_dependencies --extensions=example
+    termcolor 3.1.0 does not meet '>=3.2'; run: qunex install_qx_extension_dependencies --extensions=example
+
+--> Across extensions
+    nothing to report
+```
+
+and here it is after the install, once QuNex has been updated and the extension has
+also been used from a container:
+
+```
+--> qx_example: /home/user/qunex_extensions/qx_example
+    also holds packages for other python installations: python3.12-b463b1d5
+    replaces, for its own commands: termcolor 3.1.0 -> 3.3.0
+    its packages were installed for a different set of QuNex's packages; run: qunex install_qx_extension_dependencies --extensions=example
+```
+
+What each part covers:
+
+* **QuNex's python packages** — what `pip check` reports for QuNex's own environment.
+  These are facts about the installation, not about any extension, and are listed so
+  that they are not mistaken for one.
+* **For each extension**, the problems found, each ending in what to run:
+  * no registry has been built (`build_qx_extensions`);
+  * a declared dependency is missing, or present at a version outside the declared
+    range;
+  * the package folder was installed for a different set of QuNex's packages;
+  * a package the extension replaces would break one of QuNex's own.
+
+  Two lines are information rather than problems: the QuNex packages the extension
+  replaces for its own commands (`replaces, for its own commands: ...`), and the folders
+  it holds for other QuNex installations — a container's, or an old one's that can be
+  deleted (`also holds packages for other python installations: ...`). An extension with
+  no problems ends with `nothing to report`.
+* **Across extensions** — clashes that no single extension can see:
+  * a Python module or package of the same name in the `python` folders of two
+    extensions, of which only one can ever be imported;
+  * a parameter or deprecation declared by two extensions' `qx_modules`, of which only
+    one declaration is used;
+  * the same package at different versions in two extensions' package folders, which
+    matters to a process that runs commands of both.
+
 ## A checklist
 
 Before asking why an extension does not work, walk this list:
@@ -1198,3 +1704,6 @@ Before asking why an extension does not work, walk this list:
    entry, in a module named in `python/qx_modules`?
 6. For MATLAB commands, does every argument have a documented type?
 7. For bash commands and `bin` scripts, is the file executable?
+8. If the extension has a `pyproject.toml`, has `install_qx_extension_dependencies` been
+   run with this QuNex installation — inside the container, if that is where it runs?
+9. What does `qunex check_qx_extensions --extensions=all` report?
