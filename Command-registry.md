@@ -47,6 +47,10 @@ A few rules follow from this:
 
 Python, MATLAB and bash commands are indexed.
 
+Writing an extension is covered on its own pages: [Writing a QuNex extension](Extensions)
+for the practical guide, and [The QuNex extensions whitepaper](Whitepaper-Extensions) for
+the whole mechanism.
+
 # Writing a valid command docstring
 
 The registry is driven entirely by docstrings, so the docstring format matters: a
@@ -177,7 +181,23 @@ qunex build_qx_registry
 
 This requires `QUNEXPATH` to be set. It rebuilds the core registry at
 `$QUNEXPATH/qx_commands.yaml` (python + MATLAB + bash) and, unless disabled, a
-`qx_commands.yaml` for every extension under the extension search roots.
+`qx_commands.yaml` for every extension under the extension search roots. Name
+`--extensions` to limit it to particular ones:
+
+```bash
+# the core registry, and only the extension called qx_example alongside it
+qunex build_qx_registry --extensions=example
+```
+
+This is the command for working on QuNex itself. Someone working on an *extension* wants
+[`build_qx_extensions`](Extensions#building-the-registry) instead, which builds the
+extensions they name and leaves the core registry alone — the core registry is not theirs
+to rebuild, and on a shared or containerised installation they cannot write to it anyway.
+
+Both refuse to write a registry to a location that cannot take one, naming the path and,
+for the core registry, naming `build_qx_extensions` as the way on. A registry that is
+already current is not rewritten, so rebuilding one that lives somewhere read-only is not
+an error — there is simply nothing to do.
 
 Watch the build output. The build validates the records and reports warnings; a command
 is **excluded** from the registry when, for example:
@@ -198,6 +218,7 @@ commands, and — for processing commands — it tells QuNex how the command sho
 |-----------------------|---------------------------------------------------------------|
 | `utility`             | General helper/utility commands. A utility command can also ask for a log to report into, by declaring a `_log=None` parameter — see [Logging](Logging). |
 | `qa`                  | Quality-assurance commands.                                   |
+| `matlab`              | MATLAB commands. QuNex calls the function by name, passing the documented arguments positionally. |
 | `processing.session`  | Processing run per session (see below). Returns a log object. |
 | `processing.subject`  | Processing run per subject, across the subject's sessions. Returns a log object. |
 | `processing.study`    | Processing run once across all sessions of a study. Returns a log object. |

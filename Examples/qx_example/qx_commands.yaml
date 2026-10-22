@@ -1,0 +1,125 @@
+version: 1
+generated_at: '2026-10-18T10:41:00.705487+00:00'
+source:
+    id: extension:example
+commands:
+-   name: example_banner
+    aliases: []
+    path: qx_example_banner.example_banner
+    language: python
+    call: example_banner [--example_name=<name>]
+    description: Greets whoever is named in large letters, using packages the extension installs for itself.
+    type: utility
+    args:
+    -   name: example_name
+        type: str
+        default: world
+        description: Who to greet.
+    options: []
+    returns: []
+    origin: extension:example
+-   name: example_bash_greet
+    aliases: []
+    path: example_bash_greet.sh
+    language: bash
+    call: example_bash_greet
+    description: Greets whoever is named, from a bash script.
+    type: utility
+    args: []
+    options:
+    -   name: example_name
+        type: str
+        default: world
+        description: Who to greet.
+    returns: []
+    origin: extension:example
+-   name: example_greet_sessions
+    aliases: []
+    path: qx_example_commands.example_greet_sessions
+    language: python
+    call: example_greet_sessions [... processing options]
+    description: Greets every session in the batch file, once per session -- the shape of a processing command, with none
+        of the processing.
+    type: processing.session
+    args:
+    -   name: sinfo
+        type: null
+        default: null
+        description: null
+    -   name: options
+        type: null
+        default: null
+        description: null
+    -   name: overwrite
+        type: null
+        default: null
+        description: null
+    -   name: thread
+        type: null
+        default: null
+        description: null
+    options:
+    -   name: batchfile
+        type: str
+        default: ''
+        description: The batch file listing the sessions to greet.
+    -   name: sessionsfolder
+        type: str
+        default: .
+        description: The path to the study sessions folder.
+    -   name: example_greeting
+        type: str
+        default: Hello
+        description: The greeting to use.
+    -   name: example_shout
+        type: flag
+        default: 'False'
+        description: Greet in capitals.
+    returns:
+    -   name: log
+        type: SessionLog
+        default: null
+        description: The command's log, carrying its report and its status.
+    origin: extension:example
+-   name: example_hello
+    aliases: []
+    path: qx_example_commands.example_hello
+    language: python
+    call: example_hello [--example_name=<name>] [--example_times=<n>]
+    description: Greets whoever is named -- the smallest useful command an extension can ship.
+    type: utility
+    args:
+    -   name: example_name
+        type: str
+        default: world
+        description: Who to greet.
+    -   name: example_times
+        type: int
+        default: '1'
+        description: How many times to greet them.
+    options: []
+    returns:
+    -   name: greeting
+        type: str
+        default: null
+        description: The greeting, which is also printed.
+    origin: extension:example
+-   name: example_matlab_greet
+    aliases: []
+    path: example_matlab_greet.m
+    language: matlab
+    call: example_matlab_greet(name, times)
+    description: Greets whoever is named, from MATLAB.
+    type: matlab
+    args:
+    -   name: name
+        type: str
+        default: world
+        description: Who to greet.
+    -   name: times
+        type: int
+        default: '1'
+        description: How many times to greet them.
+    options: []
+    returns: []
+    origin: extension:example

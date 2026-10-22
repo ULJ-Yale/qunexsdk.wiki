@@ -30,6 +30,9 @@ Information for QuNex developers is provided in the following sections:
 * [Developer utilities and classes](Developer-utilities)
   Reusable classes and helpers QuNex provides for command development, including the SessionList class.
 
+* [Writing a QuNex extension](Extensions)
+  How to add your own commands to QuNex — in Python, MATLAB or bash — without touching the QuNex installation.
+
 * [Invocation — sessions and parameters](Invocation)
   How a command gets its sessions and its parameter values: the batch file, the parameter tiers, and the rules that govern both.
 
@@ -39,14 +42,17 @@ Information for QuNex developers is provided in the following sections:
 * [How to write commit messages](Writing-commit-messages)
   Information on how to write commit messages.
 
-* [QuNex container development](QuNex-container-development)
-  Guide on QuNex container development, building and tagging.
-
 * [Read the Docs documentation deployment](Read-the-Docs-documentation-deployment)
   Guide on how to compile the Read the Docs documentation.
 
 * [Writing QuNex tutorials](Writing-QuNex-Tutorials)
   Template on how to write QuNex tutorials.
+
+* [QuNex container development](QuNex-container-development)
+  Guide on QuNex container development, building and tagging.
+
+* [Publishing containers and the qunex_container script](QuNex-container-publishing)
+  Guide on QuNex container publishing.
 
 ## QuNex whitepapers
 
@@ -61,6 +67,11 @@ Longer, self-standing documents that describe how a part of QuNex is built, and 
   How logging is implemented: runlogs and comlogs, the log object and the log
   files, the life of a log, what a processing command's contract is, where the
   logs land, and every setting.
+
+* [The QuNex extensions whitepaper](Whitepaper-Extensions)
+  How QuNex is extended with commands of your own: the anatomy of an extension,
+  how commands and their parameters are declared and found, what happens when
+  one runs, and how an extension overrides a command the suite provides.
 
 ## QuNex support servers
 

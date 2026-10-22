@@ -58,6 +58,10 @@ log.action("Running", "FSL feat", options["run"])
 log.pipeline_command(command)  # the assembled call, framed, one flag per line
 log.raw(str(errormessage))  # verbatim: a tool's output, an exception's text
 
+log.blank()  # a blank line
+log.rule()  # a full width rule, always the same width
+log.rule(char=".")  # a lighter division, for a block inside the report
+
 return log.finish("My pipeline completed")  # the summary, and the log itself
 ```
 
