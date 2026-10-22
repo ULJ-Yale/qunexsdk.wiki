@@ -17,7 +17,7 @@ command). QuNex walks the python (`.py`), MATLAB (`.m`) and bash (`.sh`) sources
 every function whose docstring contains a `.. qx_command:` block it extracts a command
 record: the command name, any aliases, its type, language, an example call, a short
 description, and its parameters and returns. Those records are validated (see
-[Building the registry](#Building the registry)) and written to
+[Building the registry](#building-the-registry)) and written to
 `$QUNEXPATH/qx_commands.yaml`. Extensions are handled the same way — each extension under
 `qx_extensions/qx_<name>/` gets its own `qx_commands.yaml`.
 
@@ -45,7 +45,7 @@ A few rules follow from this:
   two different commands would lay claim to the same alias, QuNex raises an error when it
   loads the registry.
 
-Python, MATLAB and bash commands are currently indexed. (R support is planned.)
+Python, MATLAB and bash commands are indexed.
 
 # Writing a valid command docstring
 
@@ -70,17 +70,24 @@ missing information. A registrable docstring has four parts.
 ```python
 def dwi_f99(sinfo, options, overwrite=False, thread=0):
     """
-    ``dwi_f99 [... processing options]``
+    ``dwi_f99 [studyfolder=<path to study folder>] [sessionsfolder=<studyfolder>/sessions] [... processing options]``
 
     Runs the FSL F99 registration for a session.
 
     ..  qx_command:
         type: processing.session
-        aliases: dwiF99
+        aliases: f99
 
     Parameters:
-        --sessionsfolder (str, default '.'):
-            The path to the study/sessions folder.
+        --studyfolder (str):
+            The path to the study folder. The sessions are in its `sessions`
+            folder, unless --sessionsfolder names another one.
+
+        --sessionsfolder (str, default '<studyfolder>/sessions'):
+            The path to the folder with the sessions. Set it only when the
+            sessions are not in the `sessions` folder of the study. With
+            neither --studyfolder nor --sessionsfolder given, the current
+            folder is used.
 
         --overwrite (str, default 'no'):
             Whether to overwrite existing results.
@@ -98,6 +105,10 @@ Notes for python:
   signature are attached as `options` **only if** the function has an `options`
   argument; otherwise they are ignored (with a build warning).
 * `name:` is optional — the command name defaults to the function name.
+* A command that takes `--sessionsfolder` documents `--studyfolder` immediately before
+  it, in the words of the example above, and its call line names both. `--studyfolder`
+  is the main path parameter; the sessions folder is only set when it is not the
+  study's `sessions` folder.
 
 ## MATLAB and bash
 
@@ -108,6 +119,12 @@ is read differ:
   `function` line; name, arguments and returns are taken from that `function` line.
 * **bash** (`.sh`): the docstring is the text inside the script's `usage()` heredoc, and
   the `.. qx_command:` block **must** declare `language: bash`.
+* A bash script documents `--studyfolder` and `--sessionsfolder` in the words of the
+  python example, with two differences. In an unquoted heredoc (`cat << EOF`) a single
+  backtick is command substitution, so the folder names are set in double backticks
+  there. And since QuNex never hands a script the current-folder default, the
+  `--sessionsfolder` entry ends with "One of --studyfolder and --sessionsfolder has to be
+  given." `bash/qx_utilities/compute_bold_fc.sh` shows the pattern.
 
 ## What the declaration is used for
 
@@ -130,7 +147,7 @@ is no python signature at all, so **the documented parameters are the whole inte
 which is why the `Parameters:` block of a bash `usage()` heredoc has to be complete and
 has to spell each parameter the way the script actually reads it.
 
-Two practical consequences:
+Three practical consequences:
 
 * **Declare `batchfile` if the command should see the study's parameters.** A command that
   takes `--batchfile` is filled in from the batch file's header, which is where a study
@@ -138,6 +155,12 @@ Two practical consequences:
 * **Declare what you accept, and no more.** A parameter that is neither in the signature
   nor in the documentation cannot be filled in, and a documented parameter the command
   never reads is a promise it does not keep.
+* **A run-level parameter is handed on only where it is declared.** `--studyfolder` and
+  `--sessionsfolder` steer QuNex as well as the command, so a bash script is given them
+  only if its `usage()` documents them. A script that documents `--studyfolder` therefore
+  has to parse it, and to take `<studyfolder>/sessions` as its sessions folder when it is
+  given none: QuNex hands it a sessions folder derived from the study, but never the
+  current-folder default.
 
 The tiers, the narrowing and the per-run provenance report are described on the
 [Invocation](Invocation) page.

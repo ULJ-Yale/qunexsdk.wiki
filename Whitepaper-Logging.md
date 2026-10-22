@@ -51,10 +51,12 @@ modules with distinct jobs:
 | `context.py` | the log files and their lifecycle | `RunContext`, `ComContext`, `log_folder`, `call_echo`, `write_failure_status` |
 | `settings.py` | whether and where anything is logged | `LogSettings`, `resolve_logging`, `set_active`, `active` |
 
-Above them sit the drivers, and these are the only places that create a
-`RunContext`: `gmri` (the dispatcher), `general/process.py` (which runs
-processing commands), `general/recipe.py` (`run_recipe`),
-`general/scheduler.py`, `general/matlab.py` and `general/run_bash.py`.
+Above them sit the drivers, which write through a `RunContext`: `gmri` (the
+dispatcher), `general/process.py` (which runs processing commands),
+`general/recipe.py` (`run_recipe`), `general/scheduler.py`, `general/matlab.py`
+and `general/run_bash.py`. Two of them create one — `gmri`, once per invocation,
+and `run_recipe`, whose recipe file can name a study of its own — and the others
+are handed it.
 
 ## The package is a leaf
 
@@ -86,7 +88,8 @@ gc.link_or_copy(source, target, _log=log)
 
 **What the log package needs from the tree is handed to it.** For example,
 `comlog_folder` is given a log folder and appends `comlogs` to it, and the study
-layout is worked out by the caller, which is where that knowledge lives.
+layout is worked out by the caller — `general/core.deduce_folders`, using
+`general/folders.py` — which is where that knowledge lives.
 
 # 3. The report object
 
@@ -474,20 +477,26 @@ writes logs as if everything were switched on.
 
 `run_recipe` is the one caller that discovers which study it is working in after
 its settings have been resolved, because a recipe file can name a study that the
-command line does not. `apply_study_settings()` layers that study's section over
+command line does not — with `studyfolder`, or a `sessionsfolder` whose study is
+the folder it is in. `apply_study_settings()` layers that study's section over
 the resolved settings, with the command line still applied last.
 
 # 8. The life of a log
 
 ## A processing command
 
-1. `bin/qunex` dispatches to `gmri`, which works out the study folders and calls
-   `resolve_logging()`. The result is recorded with `set_active()`.
-2. The command's type is `processing.*`, so `gmri` hands it to
-   `general/process.py`. `process.run` merges the batch file into the options —
-   which can determine the study, and with it the log folder — and then builds
-   the `RunContext`.
-3. `run.header()` writes the provenance line and the call.
+1. `bin/qunex` dispatches to `gmri`, which [works out the study
+   folders](Whitepaper-Invocation#the-sessions-folder-a-run-works-on) — the
+   study `--studyfolder` names, else the one a named sessions folder is in, else
+   the one marked by `.qunexstudy` at or above the current folder — and
+   merges the batch file into the options. The header can name another study,
+   and with it another log folder, so the folders are worked out again from it
+   before `gmri` calls `resolve_logging()`. The result is recorded with
+   `set_active()`.
+2. `gmri` builds the `RunContext`, and `run.header()` writes the provenance line
+   and the call, followed by the parameter report.
+3. The command's type is `processing.*`, so `gmri` hands it, with the run
+   context, to `general/process.py`.
 4. `process.run` calls the command once per session, once per subject, or once
    for the study, with `(sinfo, options, overwrite, thread)`. The command builds
    a `SessionLog`, which writes its own header.
@@ -509,8 +518,8 @@ the resolved settings, with the command line still applied last.
 
 ## A utility command
 
-1. As above through `resolve_logging()`. `gmri` builds the `RunContext` itself
-   and calls `general.core.run_with_log`.
+1. As above through the `RunContext` and its header. `gmri` then calls
+   `general.core.run_with_log`.
 2. `run_with_log` opens a comlog for the call, writes the QuNex banner into it,
    and prints the path on the console so the call can be followed.
 3. Within `capture_stdout()` — which tees to the console for a single call, and
@@ -725,7 +734,9 @@ goes between those two lines.
 
 # 10. Where the logs land
 
-A run collects its logs in a folder of its own, under the study's `logs` folder:
+A run collects its logs in a folder of its own, under the study's `logs` folder —
+the study `--studyfolder` names, else the one a named sessions folder is in, else
+the one marked by `.qunexstudy` at or above the current folder:
 
 ```
 <study>

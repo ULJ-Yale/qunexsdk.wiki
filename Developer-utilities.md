@@ -120,12 +120,59 @@ sessions, header = gc.resolve_sessions(
     batchfile=options["batchfile"],           # the path to the batch file
     sessions=options["sessions"],             # ids or globs, selecting within it
     filter=options.get("filter"),             # <key>:<value> criteria
+    # settled by merge_options: --sessionsfolder, else <studyfolder>/sessions
     sessionsfolder=options["sessionsfolder"],
     command="my_command",                     # named in the error if this fails
 )
 ```
 
+Given a `sessionsfolder`, the folders each session names (`hcp`, `raw_data`, ...) come back
+absolute. A session file records them relative to the session's own folder, and they are
+resolved against `<sessionsfolder>/<session id>`.
+
 The parsing and selection themselves live in `general/batch_io.py`, which imports nothing
 outside the standard library because `bin/qunex_container` carries a spliced copy of it.
 The working guide is on the [Invocation](Invocation) page; the whole picture is in
 [The QuNex invocation whitepaper](Whitepaper-Invocation).
+
+# The study layout
+
+`python/qx_utilities/general/folders.py`, imported as `gf`, is where the layout of a study
+is written down. It imports nothing from QuNex, so anything in the tree can use it.
+
+| Function | Returns |
+|---|---|
+| `sessions_folder(studyfolder, sessionsfolder, default=".")` | `sessionsfolder` when it is given, else `<studyfolder>/sessions`, else `default`; not made absolute |
+| `study_folder(studyfolder, sessionsfolder)` | the study folder, absolute: `studyfolder` when it is given, else the folder `sessionsfolder` is in, else `None` |
+| `subjects_folder(studyfolder)` | `<studyfolder>/subjects`, where longitudinal results are kept |
+| `processing_folder(studyfolder)` | `<studyfolder>/processing`, where batch files and lists are kept |
+| `find_study(path)` | the first folder from `path` upwards that carries a `.qunexstudy` (or `.mnapstudy`) marker, or `None` |
+| `session_relative(path, session_folder)` | how a session file records `path`: relative to the session folder when it is inside it, absolute when it is not |
+| `resolve_session_folders(record, session_folder)` | the record, its folder fields (`gf.SESSION_FOLDER_FIELDS`) made absolute against the session folder; an absolute value is left as it is |
+| `resolve_sessions_folders(sessions, sessionsfolder)` | the same for every record, each against `<sessionsfolder>/<session id>` |
+
+A processing command needs little of it: `options["studyfolder"]` and
+`options["sessionsfolder"]` arrive settled, and the command reads them as they are. A
+utility command, which can also be called from python, resolves its own:
+
+```python
+import qx_utilities.general.folders as gf
+
+
+def my_utility(sessionsfolder=None, overwrite="no", studyfolder=None):
+    # the sessions folder named, else the study's, else the current folder
+    sessionsfolder = gf.sessions_folder(studyfolder, sessionsfolder)
+
+    # the folders found in the study, never derived from the sessions folder by hand
+    processing = gf.processing_folder(gf.study_folder(studyfolder, sessionsfolder))
+    ...
+```
+
+`studyfolder` goes last in the signature, so positional callers keep working. A session
+file records the session's folders relative to it, so the writer uses `session_relative`
+rather than `os.path.abspath`:
+
+```python
+# `hcp: hcp` for a folder inside the session, an absolute path for one outside it
+print("hcp:", gf.session_relative(hcp_folder, session_folder), file=sout)
+```

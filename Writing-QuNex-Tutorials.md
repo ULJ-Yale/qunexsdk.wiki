@@ -35,11 +35,11 @@ Correspondence:
 
 ```
 qunex_container hcp_pre_freesurfer \
-  --sessionsfolder="$study/sessions" \
-  --sessions="$study/processing/batch_hcp.txt" \
+  --studyfolder="$study" \
+  --batchfile="$study/processing/batch_hcp.txt" \
   --overwrite="no" \
   --nprocess="0" \
-  --cores=1 \
+  --parsessions=1 \
   --container="$qunex_container_path" \
   --test
 ```

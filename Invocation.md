@@ -29,6 +29,8 @@ thing at every entry point and for every command.
 **Parameters arrive in tiers.** The defaults, then the batch file's header, then a
 recipe, then the command line, then what the batch file says for that individual
 session. Each tier fills a parameter in; it never overrides one stated above it.
+One value is derived rather than stated: a sessions folder no tier names is the
+`sessions` folder of the study folder one does name, reported as `studyfolder`.
 
 **The tiers are merged once, above the dispatch.** `gmri.runCommand` merges them
 before it decides anything else, so every command class starts from the same
@@ -43,6 +45,21 @@ runs.
 header comes from, and every command can use the header. `qunex import_dicom
 --batchfile=b.txt` picks `--unzip` and `--gzip` up from the header and runs once.
 
+**The study folder is the root.** `--studyfolder` names the study, and the
+sessions are in its `sessions` folder unless `--sessionsfolder` names another one
+— on the command line, in the batch file header or in a recipe — which then
+always wins. With neither, the current folder is the sessions folder. A study
+folder nobody named is the folder a named sessions folder is in; with neither
+named, it is the study marked by `.qunexstudy` at or above the current folder,
+else the current folder's parent. The layout is written down once, in
+`general/folders.py`.
+
+**A session's folders are recorded relative to the session's own folder.** A
+session file or a batch file says `hcp: hcp`, not an absolute path, so a study can
+be moved without being edited. The value is read back against
+`<sessionsfolder>/<session id>`; an absolute one, as every older study holds, is
+used as it is.
+
 # Getting the sessions
 
 ``` python
@@ -53,6 +70,7 @@ sessions, header = gc.resolve_sessions(
     batchfile=options["batchfile"],       # the path to the batch file
     sessions=options["sessions"],         # ids or globs, selecting within it
     filter=options.get("filter"),         # <key>:<value> criteria
+    # settled by merge_options: --sessionsfolder, else <studyfolder>/sessions
     sessionsfolder=options["sessionsfolder"],
     command="my_command",                 # named in the error if this fails
 )
@@ -66,9 +84,19 @@ If there is no batch file, `--sessions` names the sessions themselves — matche
 against the folders in `sessionsfolder` when one is given, and taken as plain ids
 when it is not.
 
+Given a `sessionsfolder`, `resolve_sessions` also makes the folders each session
+record names (`hcp`, `raw_data`, ...) absolute, against
+`<sessionsfolder>/<session id>`.
+`batch_io` itself returns them as written. Pass `resolve_folders=False` when you
+do not know the sessions folder yet, and call
+`gf.resolve_sessions_folders(sessions, sessionsfolder)` once you do.
+
 Inside `gmri` this call has already been made, and the result is handed to the
-dispatch. You need `resolve_sessions` when you are writing something that reads
-sessions on its own account.
+dispatch. `gmri` makes it with `resolve_folders=False`, because the header it
+reads can still name the sessions folder, and resolves the sessions' folders
+after the merge, against `options["sessionsfolder"]`. You need
+`resolve_sessions` when you are writing something that reads sessions on its own
+account.
 
 # Matching and filtering
 
@@ -104,6 +132,7 @@ An empty `--sessions` or `--filter` selects everything.
 | 2 | the batch file header | `batch file` | the `--parameter: value` block at the top of a batch file |
 | 3 | a recipe | `recipe`, `recipe run` | the recipe YAML, or the call that started it |
 | 4 | the command line | `command line` | what the user typed |
+| – | derived: a sessions folder no tier names | `studyfolder` | `<studyfolder>/sessions`, from a study folder tiers 2 to 4 name |
 | 5 | the session's own entry | `batch file (session)` | the `_key:` / `--key:` lines in one session's block |
 
 Tiers 1 to 4 are merged once per invocation, in `gmri.runCommand`. Tier 5 is
@@ -114,13 +143,27 @@ applied by `gp.run` as each session is reached, through `gcs.update_options`.
 options, sources, stated = gp.merge_options(command, args, batch_header)
 ```
 
+The merge also settles the two folders. When no tier names `sessionsfolder` and
+one names `studyfolder`, the sessions folder is `<studyfolder>/sessions`, and its
+source is `studyfolder` (`gcs.FROM_STUDYFOLDER`). A sessions folder stated in any
+tier wins; with neither named it is the current folder, and its source stays
+`default`. `options["studyfolder"]` is always set: the one stated, else the
+folder a stated sessions folder is in; with neither named, the study
+`gf.find_study` finds at or above the current folder (the first carrying a
+`.qunexstudy` or `.mnapstudy` marker), else the current folder's parent. Both are
+absolute. A study folder nobody named stays `default`, so it is never filled
+into a command as if somebody had named it.
+
 Three dictionaries come back, and knowing which one you want matters:
 
 * **`options`** — the merged values, recoded by the `arglist` converters. This is
   what a **processing** command is handed.
 * **`sources`** — the same keys, each naming the tier its value came from.
 * **`stated`** — what the tiers actually wrote, before the converters ran. This is
-  what a command **called with parameters** is filled from.
+  what a command **called with parameters** is filled from. A derived sessions
+  folder is in it as well, its source not being `default`, so a command that
+  declares `sessionsfolder` is handed it whether the run named the sessions
+  folder or only the study.
 
 The distinction is not cosmetic. A header's `overwrite: yes` is the bool `True` in
 `options` and the string `"yes"` in `stated`. A processing command documents
@@ -231,6 +274,8 @@ runlog and the comlog:
      hcp_brainsize    batch file     170
      hcp_t2           batch file     NONE
      overwrite        default        False
+     sessionsfolder   studyfolder    /study/sessions
+     studyfolder      command line   /study
 ```
 
 ``` python
@@ -266,18 +311,41 @@ puts you back where five conversions along one call chain did.
 
 **5. The merge comes before the logging.** A batch file can name a different
 study, and `resolve_logging` reads that study's settings. If you add a dispatch
-path, keep `resolve_sessions` → `merge_options` → `deduce_folders` above
-`resolve_logging`.
+path, keep `check_deprecated_parameters` → `deduce_folders` → `resolve_sessions`
+→ `merge_options` → `deduce_folders` above `resolve_logging`. The first
+`deduce_folders` follows the remap, so a deprecated `--basefolder` or
+`--subjectsfolder` counts as the sessions folder it is. It already turns
+`--studyfolder` into a sessions folder, because `resolve_sessions` globs the
+session ids in it when there is no batch file. The second reads the header as
+well, so a header `studyfolder` or `sessionsfolder` moves the study.
 
 **6. Fill, never override.** A tier fills a parameter in. What is stated above it
 always wins, and only stated values are filled at all.
 
 **7. Ask the registry what a command takes.** `gcs.declared_parameters` for the
 interface, `gcs.extra_parameters` for the run-level parameters that steer QuNex
-rather than the command.
+rather than the command. `studyfolder` and `sessionsfolder` are among the
+latter: a Python utility is handed one only if its signature takes it, a Bash
+script only if its usage documents it — so a script that documents
+`--studyfolder` has to parse it.
 
 **8. Declare `batchfile` if the command should see the study's parameters.**
 Either as a signature argument or as an option in the `.. qx_command:` block.
+
+**9. Read the folders from `options`.** A processing command reads
+`options["studyfolder"]` and `options["sessionsfolder"]` and never derives one
+from the other — no `dirname(sessionsfolder)`, no `replace("sessions",
+"subjects")`; `gf.subjects_folder` and `gf.processing_folder` give the rest. A
+Python utility that takes `sessionsfolder` takes `studyfolder=None` too, last in
+its signature so positional callers keep working, and resolves the pair with
+`gf.sessions_folder(studyfolder, sessionsfolder)`.
+
+**10. Write a session's folders relative to it.** In a session file or a batch
+file, write a literal (`hcp: hcp`) or `gf.session_relative(path,
+session_folder)`, never an `abspath`. Read one back through
+`gc.resolve_sessions(..., sessionsfolder=...)`, or with
+`gf.resolve_session_folders(record, session_folder)` when you read the file
+yourself.
 
 # Pitfalls
 
@@ -293,7 +361,15 @@ Either as a signature argument or as an option in the `.. qx_command:` block.
   session — whether it takes a `sourcefolder` or `folder` — not whether a batch
   file was given.
 * **Deducing the study folder before the header is read.** The header can move it,
-  and then the runlog lands in the wrong study for every run that names one.
+  and then the runlog lands in the wrong study for every run that names one. The
+  first `deduce_folders` is an early answer, enough to find the sessions when
+  there is no batch file; the second, after the header, is the one that counts.
+* **Resolving a session's folders before the header is read.** For the same
+  reason: the header can name the sessions folder they are relative to. Read the
+  batch file with `resolve_folders=False`, and resolve them after the merge.
+* **Taking a session's `hcp:` for an absolute path.** `read_batch` returns it as
+  written, which in a study written now is relative to the session's folder.
+  Resolve it first, as rule 10 says.
 * **A second reader of the batch file.** Including in shell and in the container.
   The container gets a spliced copy of the one parser; nothing else needs one.
 * **Matching with a regular expression.** Selection is glob matching everywhere.
@@ -318,6 +394,12 @@ Either as a signature argument or as an option in the `.. qx_command:` block.
   mapping.
 * **`gcs.declared_parameters(qx_command)`** — signature plus documented options,
   for every language.
+* **`general/folders.py` (`gf`)** — the study layout in one place:
+  `sessions_folder`, `study_folder`, `subjects_folder`, `processing_folder` and
+  `find_study`, and for session files `session_relative`,
+  `resolve_session_folders` and `resolve_sessions_folders`. It imports nothing
+  from QuNex, so anything can use it. See [Developer utilities and
+  classes](Developer-utilities).
 * **`qunex list_sessions --batchfile=… --filter=…`** — prints the sessions a run
   would act on. The quickest way to check a selection before committing a job to
   it.
@@ -325,3 +407,5 @@ Either as a signature argument or as an option in the `.. qx_command:` block.
   and the assertion that the module stays a standard-library leaf.
 * **`python/tests/test_gmri_dispatch.py`** — what each command class receives, and
   where. The place to add a case when you change the dispatch.
+* **`python/tests/test_folders.py`** — the folder rule, the relative session
+  folders, and where each of them is applied.
