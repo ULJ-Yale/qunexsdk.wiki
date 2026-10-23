@@ -55,14 +55,18 @@ Above them sit the drivers, which write through a `RunContext`: `gmri` (the
 dispatcher), `general/process.py` (which runs processing commands),
 `general/recipe.py` (`run_recipe`), `general/scheduler.py`, `general/matlab.py`
 and `general/run_bash.py`. Two of them create one — `gmri`, once per invocation,
-and `run_recipe`, whose recipe file can name a study of its own — and the others
-are handed it.
+and `run_recipe`, which writes a runlog of its own into the folder it is handed,
+or places itself when it is called on its own — and the others are handed it.
+Where the run logs is not decided here at all: the entry point decides it, once,
+with `general/folders.py`'s `run_folders` (section 10), and hands the folder in.
 
 ## The package is a leaf
 
-`general/log` imports two things from the rest of the tree,
-`general.exceptions` and `general.parsing`, and nothing else. Every other part
-of QuNex is free to import it.
+`general/log` imports three things from the rest of the tree,
+`general.exceptions`, `general.folders` and `general.parsing`, and nothing else.
+Every other part of QuNex is free to import it. `general.folders` is a leaf
+itself — standard library only, as it is spliced into the container launcher —
+and holds the study layout and the rule for where a run logs.
 
 This is a rule with an enforcement: `python/tests/test_log_is_a_leaf.py` reads
 the package's syntax tree and fails if an import of anything else appears —
@@ -87,9 +91,10 @@ gc.link_or_copy(source, target, _log=log)
 ```
 
 **What the log package needs from the tree is handed to it.** For example,
-`comlog_folder` is given a log folder and appends `comlogs` to it, and the study
-layout is worked out by the caller — `general/core.deduce_folders`, using
-`general/folders.py` — which is where that knowledge lives.
+`comlog_folder` is given a log folder and appends `comlogs` to it. The study
+layout and the log folder rule are `general/folders.py`'s: the entry point places
+the run with `run_folders` and hands `RunContext` the folder, and
+`general/core.deduce_folders` only states the folders a caller names.
 
 # 3. The report object
 
@@ -383,7 +388,8 @@ Six clauses, all of them small:
    the caller's error count includes what the step found.
 5. **It collects its external calls in one comlog**, with
    `pc.combined_comlog`, and under `--test` it opens none.
-6. **It honours `--test`** by reporting what it would do and touching nothing.
+6. **It honours `--test`** by reporting what it would do and touching nothing:
+   no file written, linked, copied or removed, and no environment variable set.
 
 When an external call fails, `pc.ExternalFailed` carries the error message
 itself; the context leading up to it is already in the log, so the handler adds
@@ -406,9 +412,20 @@ open file handle for that reason: the runlog is opened, appended to under a
 lock, and closed again on every write. The lock is what keeps a session's whole
 report together in the file when several sessions finish at once.
 
+It is built with the folder the entry point decided —
+`RunContext(command, args, settings, timestamp=..., tag=..., name=...,
+logfolder=..., startfolder=...)` — rather than deciding one. `name` is what the
+run is filed under, `gf.run_name`'s answer: the command, or
+`run_recipe_<recipe>` for a recipe. `logfolder` is the folder `gf.run_folders`
+decided; a caller that hands none gets the same rule applied to the folders it
+deduced (`log_folder`). `startfolder` is the folder the run was started in,
+before `gmri` entered its study, and is where its scheduled jobs start.
+
 What it provides:
 
-* `path` — the runlog, `Log-<command>-<timestamp>.log` in the run's log folder;
+* `path` — the runlog, `Log-<name>[-<tag>]-<timestamp>.log` in the run's log
+  folder, while `header()` and the closing report still name the command, so a
+  recipe's runlog echoes `qunex run_recipe`;
 * `header()` — the provenance line and the call as it would be typed, written
   before any processing, so that a run interrupted early still says what it was;
 * `write(text)` — an append under the lock;
@@ -446,10 +463,15 @@ A parent process that runs QuNex as a subprocess can ask the run to write down
 what it did, by passing `--logstatus=<path>`. `RunContext.write_status` then
 writes a YAML record: the command, the timestamp, the runlog path, the failure
 count, and one `{id, summary, failed}` entry per session — the same triples the
-manifest renders.
+manifest renders. A relative `--logstatus` is the caller's file: it is taken from
+the folder the run was started in, before the run enters its study, and it is the
+same file whether the run succeeds or fails.
 
 `run_recipe` uses this for every step it runs, which is how a step's outcome
-travels back to the recipe as data.
+travels back to the recipe as data. It names each step's record
+`<run folder>/status/<NN>_<step>-<timestamp>.yaml`, stamped with the recipe run,
+so the recipes one call starts for its sessions, which share the folder, do not
+overwrite each other's records.
 
 ## `ComContext` — one per external call
 
@@ -503,7 +525,9 @@ Under `--test` no file is opened, since a dry run makes no external calls.
 
 `hcp/qc_hcp.py` works differently on purpose: its jobs run in a
 `ProcessPoolExecutor` and cannot share one open file, so its calls keep their
-own comlogs.
+own comlogs. They are still the run's: they are written to `options["comlogs"]`,
+the run's `comlogs` folder and the `--comlog_folders` destinations, and no
+`qclog` folder is made.
 
 ## Retention
 
@@ -546,11 +570,24 @@ resolved once, before any dispatch — and `active()` returns the defaults when
 nothing has set it, so a path that never resolves settings, such as a unit test,
 writes logs as if everything were switched on.
 
-`run_recipe` is the one caller that discovers which study it is working in after
-its settings have been resolved, because a recipe file can name a study that the
-command line does not — with `studyfolder`, or a `sessionsfolder` whose study is
-the folder it is in. `apply_study_settings()` layers that study's section over
-the resolved settings, with the command line still applied last.
+The settings are resolved for the study the run is placed in. A batch file
+header or a recipe file can name a study the command line does not — with
+`studyfolder`, or a `sessionsfolder` whose study is the folder it is in — so
+`gmri` reads the recipe file's tier at the front door (`placement.anchor`) and
+places the run before it resolves anything: `place_run` hands `gf.run_folders`
+a callable that runs `resolve_logging(command, args, studyfolder=<placed
+study>)`, and the study's `qunex_settings.yaml` is read for whichever tier named
+it. `run_recipe` is handed those settings and uses them as they are; called on
+its own, it resolves them the same way, for the study it places itself in.
+
+`layout` and `outside_study` are the two settings that say where a run's logs
+go, so `general.folders` knows them too, for the container launcher, which can
+not import this package: it names the same settings files
+(`user_settings_files`, `STUDY_SETTINGS_FILE`), and `placement_settings` merges
+and validates the `logging:` sections the launcher reads from them, accepting
+the same values. A study file whose `logging:` section states
+nothing leaves the user's section in place, and a `logging:` section that is not
+a mapping is an error, in both readers.
 
 # 8. The life of a log
 
@@ -560,10 +597,12 @@ the resolved settings, with the command line still applied last.
    folders](Whitepaper-Invocation#the-sessions-folder-a-run-works-on) — the
    study `--studyfolder` names, else the one a named sessions folder is in, else
    the one marked by `.qunexstudy` at or above the current folder — and
-   merges the batch file into the options. The header can name another study,
-   and with it another log folder, so the folders are worked out again from it
-   before `gmri` calls `resolve_logging()`. The result is recorded with
-   `set_active()`.
+   merges the batch file into the options. The header, and a recipe
+   file, can name another study, and with it another log folder, so `gmri`
+   places the run with `placement.place_run` from the command line, the recipe
+   file and the header: the study, the folder relative paths are taken from, the
+   log folder and the logging settings resolved for that study, in one call. It
+   enters the study, and records the settings with `set_active()`.
 2. `gmri` builds the `RunContext`, and `run.header()` writes the provenance line
    and the call, followed by the parameter report.
 3. The command's type is `processing.*`, so `gmri` hands it, with the run
@@ -620,12 +659,19 @@ when several sessions are writing at once.
 
 ## A recipe
 
-`run_recipe` runs each of its steps as a child `qunex` process. It gives each
-step a `--logstatus` path and reads the record back, so what it reports about a
-step is what that step recorded about itself. When a step leaves no record — its
-process was killed — the step is reported from its exit status. Under
+`run_recipe` runs each of its steps as a child `gmri` process, started in the
+folder `run_recipe` was started in; the step's `gmri` enters the study the step
+works in. Every step is handed the recipe's log folder with `--logfolder`, so
+its runlog and comlogs sit beside the recipe's, and a `--logstatus` path,
+`status/<NN>_<step>-<timestamp>.yaml` in that folder, whose record `run_recipe`
+reads back: what it reports about a step is what that step recorded about
+itself. When a step leaves no record — its process was killed — the step is
+reported from its exit status. The recipe's own `logfolder` and `logstatus`
+are never inherited by a step as parameters, whichever tier states them; only a
+`logfolder` written against a single step sends that step elsewhere. Under
 `layout: nested` each step logs into its own numbered subfolder of the recipe's
-log folder.
+log folder, `<NN>_<step>`, an external step's comlog included, with `status`
+at the top.
 
 # 9. Worked examples
 
@@ -805,28 +851,55 @@ goes between those two lines.
 
 # 10. Where the logs land
 
-A run collects its logs in a folder of its own, under the study's `logs` folder —
-the study `--studyfolder` names, else the one a named sessions folder is in, else
-the one marked by `.qunexstudy` at or above the current folder:
+A run keeps all its logs in one folder. It is decided once, where the run
+starts — `gmri` (`placement.place_run`), `run_recipe` called on its own, the
+container launcher on the host (`host_placement`), and `bin/qunex.sh` through
+`gmri log_folder` — by one function, `general/folders.py`'s `run_folders`, and
+it is handed with `--logfolder` to everything the run starts: the scheduler's
+jobs, the recipes a call over sessions starts, the steps of a recipe, the command
+in the container. The folder is:
+
+1. a `logfolder` the run states — on the command line, else in the recipe file's
+   run wide parameters, else in the batch file header — with `~` and `$VAR`
+   expanded. A relative one is taken from `Placement.base`, the folder the run
+   takes every relative path from (the study it knows, once that exists and
+   unless the command creates it), else from the current folder;
+2. for a run in a study, `<study>/logs/<timestamp>_<name>`, or
+   `<study>/processing/logs` under `legacy`;
+3. for a run outside a study, whatever the layout,
+   `<outside>/<timestamp>_<name>`.
+
+`<name>` is `gf.run_name`'s: the command, `run_recipe_<recipe>`, or the script's
+name for a launcher `--script` run. The study is the one named — on the command
+line, in the recipe file, in the header — else the folder a named sessions
+folder is in; both are *known*. Otherwise it is the one marked by `.qunexstudy`
+at or above a log, source or session folder or reference the run names, else at
+or above the current folder. The current folder's parent, which a run naming
+neither folder takes for its study when none is marked, is never where it logs.
 
 ```
 <study>
 ├── logs
 │   ├── 2026-08-11_09.12.44.881204_import_dicom
 │   │   ├── Log-import_dicom-2026-08-11_09.12.44.881204.log     <- the runlog
-│   │   └── comlogs
-│   │       ├── done_import_dicom_OP101_2026-08-11_09.12.45.310887.log
-│   │       └── done_import_dicom_OP102_2026-08-11_09.13.02.774190.log
+│   │   └── comlogs                                             <- one call, both sessions
+│   │       └── done_import_dicom_OP101,OP102_2026-08-11_09.12.45.310887.log
 │   ├── 2026-08-11_10.02.10.104512_hcp_fmri_volume
-│   │   ├── Log-hcp_fmri_volume-2026-08-11_10.02.10.104512.log
+│   │   ├── Log-hcp_fmri_volume-2026-08-11_10.02.10.104512.log  <- the submission
+│   │   ├── Log-hcp_fmri_volume-2026-08-11_10.05.41.336021.log  <- and each job
+│   │   ├── Log-hcp_fmri_volume-2026-08-11_10.05.43.090875.log
 │   │   ├── batchlogs                                           <- scheduler jobs
-│   │   │   └── SLURM_hcp_fmri_volume_job1240.2026-08-11_10.02.11.207446.log
+│   │   │   ├── SLURM_hcp_fmri_volume_job00.2026-08-11_10.02.11.207446.log
+│   │   │   └── SLURM_hcp_fmri_volume_job01.2026-08-11_10.02.11.311902.log
 │   │   └── comlogs
-│   │       ├── done_hcp_fmri_volume_OP101_2026-08-11_10.02.30.118324.log
-│   │       └── error_hcp_fmri_volume_OP103_2026-08-11_10.44.51.663018.log
+│   │       ├── done_hcp_fmri_volume_OP101_2026-08-11_10.05.42.118324.log
+│   │       └── error_hcp_fmri_volume_OP102_2026-08-11_10.44.51.663018.log
 │   └── 2026-08-11_11.30.00.000715_run_recipe_hcp
-│       ├── Log-run_recipe_hcp-2026-08-11_11.30.00.000715.log
-│       └── comlogs
+│       ├── Log-run_recipe_hcp-2026-08-11_11.30.00.093114.log   <- the recipe
+│       ├── Log-hcp_pre_freesurfer-2026-08-11_11.30.01.411908.log
+│       ├── comlogs
+│       └── status                                              <- one record per step
+│           └── 01_hcp_pre_freesurfer-2026-08-11_11.30.00.093114.yaml
 ├── processing
 │   ├── batch.txt
 │   └── scripts
@@ -841,17 +914,44 @@ the one marked by `.qunexstudy` at or above the current folder:
     └── inbox
 ```
 
+A job's output is `<scheduler>_<name>[_job<NN>].<timestamp>.log`, both streams in
+one file, with no `_job` part for a run without sessions and `_job%a` under a
+SLURM array. A recipe's runlog carries the recipe's own stamp, and its status
+records carry the same one, so the recipes one call starts for its sessions
+write records of their own in the shared folder.
+
 Three settings change that picture:
 
-* `layout: legacy` collects the logs of every run in `<study>/processing/logs`;
-* `layout: nested` adds a numbered subfolder for each step of a `run_recipe`
-  run;
-* `outside_study` decides where a run with no study writes: `~/qunex_logs`,
-  the working directory, or a path.
+* `layout: legacy` collects the logs of every run in `<study>/processing/logs`.
+  It is a layout of a study's logs: a run outside a study logs where
+  `outside_study` says;
+* `layout: nested` adds a numbered subfolder, `<NN>_<step>`, for each step of a
+  `run_recipe` run, an external step included, with `status` at the top;
+* `outside_study` decides where a run with no study writes, whatever the layout:
+  `~/qunex_logs`, the working directory, or a path, a relative one taken from the
+  working directory.
 
 A comlog is written into the first folder that `comlog_folders` names and copied
 into the others, so one file can sit both with the study's logs and inside the
 session it belongs to.
+
+A few commands keep files beside that. `export_hcp` declares `logfolder`, so
+`gmri` hands it the run's folder, and its mapping record is a comlog there,
+`export_hcp_mapping_<timestamp>.log`; nothing goes to `<study>/processing/logs`,
+and without a run folder no record is written. `hcp_run_qc` keeps its per-call
+comlogs in the run's `comlogs` and makes no `qclog` folder. `run_qc.sh` keeps the
+scene scripts it generates, and their output, beside its QC images in
+`<outpath>/qclog`; its runlog and comlogs are in the run's folder.
+`xnat_upload_download.sh` saves the XNAT project information a download fetches
+in `<studyfolder>/processing/logs/xnatlogs/XNATInfo_<timestamp>`, or in the
+download folder when it is given no study folder; that path is the script's
+own, not the run's log folder.
+
+The container launcher decides the folder on the host with its spliced copy of
+`folders.py`, from the command line, the recipe file and the batch file header
+it reads, and the settings files, creates it, and hands it to the command in the
+container. Its job scripts, and with `--scheduler` each job's submitted script
+and output, are in the folder's `batchlogs`; nothing goes to `~/qunex`.
 
 # 11. Every setting, and what it does
 
@@ -884,8 +984,8 @@ logging:
 | `enabled` | `true` \| `false` | the master switch for all logging |
 | `runlog` | `true` \| `false` | write the per-run summary log |
 | `comlog` | `true` \| `false` | write the per-call raw output logs. With comlogs off, an external tool's output goes to the console |
-| `outside_study` | `home` \| `cwd` \| `<path>` | where a run with no study logs. `home` is `~/qunex_logs` |
-| `layout` | `default` \| `legacy` \| `nested` | `<study>/logs/<stamp>_<command>`; `<study>/processing/logs`; or `default` plus a folder per recipe step |
+| `outside_study` | `home` \| `cwd` \| `<path>` | where a run with no study logs, whatever the layout, each run in a folder of its own. `home` is `~/qunex_logs`; a relative path is taken from the current folder |
+| `layout` | `default` \| `legacy` \| `nested` | for a run in a study: `<study>/logs/<stamp>_<name>`; `<study>/processing/logs`; or `default` plus a folder per recipe step, external steps included |
 | `keep_comlogs` | `true` \| `false` | protects every comlog from removal |
 | `comlog_folders` | `study`, `session`, `hcp`, `<path>` — one or more | where each comlog goes: the first is where it is written, the rest are where it is copied |
 | `runlog_content` | `manifest` \| `full` | whether a utility command's report is placed in the runlog as well as in its comlog |
@@ -898,13 +998,18 @@ logging:
 | Parameter | Values | What it does |
 |---|---|---|
 | `--logging` | `none` \| `comlog` \| `runlog` \| `full` | sets `enabled`, `runlog` and `comlog` together, over both settings files and the command's own declaration |
-| `--logfolder` | `<path>` \| `legacy` | places this run's logs at a path, or selects the legacy layout |
+| `--logfolder` | `<path>` \| `legacy` | places this run's logs at a path, or selects the legacy layout. Also read from a recipe file's run wide parameters and from the batch file header, the command line first. A relative path is taken from the folder the run takes its relative paths from — the study it knows, once that exists and unless the command creates it — else from the current folder |
 | `--logtag` | a string | an extra part in comlog names |
 | `--log` | `keep` \| `remove` | whether a comlog that finished cleanly is deleted |
 | `--comlog_folders` | `study`, `session`, `hcp`, `<path>`, comma or `\|` separated | where comlogs go, over the settings value |
 | `--keep_comlogs` | bare, or `yes\|no` | protects every comlog of this run |
 | `--runlog_content` | `manifest` \| `full` | as the setting |
-| `--logstatus` | `<path>` | writes the run's outcome as a YAML record for a parent process |
+| `--logstatus` | `<path>` | writes the run's outcome as a YAML record for a parent process. A relative path is taken from the folder the run was started in, the caller's |
+
+`--log`, `--logtag` and `--comlog_folders` apply to processing commands: a
+utility rejects them as unknown parameters unless it declares them, and a Bash
+or MATLAB command is not handed them (`run_bash.PROCESSING_LOG_PARAMETERS`). The
+others apply to every command.
 
 `--log` also accepts the destination values `study`, `session` and `hcp`: they
 are read as `--comlog_folders` and a warning names the values that were moved.

@@ -139,6 +139,17 @@ thread=0)`, is called once per session, and returns its log object. The three
 [Command registry and command types](Command-registry); the log object is on
 [Logging](Logging).
 
+Your command runs in the study folder when the run names its study (or its sessions
+folder) and the study exists, and it is handed the study and sessions folders absolute —
+in `options` for a processing command, as `studyfolder` and `sessionsfolder` for a
+command that declares them. So resolve a relative path the user gives against the
+current folder, and never join it to the study yourself; make it absolute before you
+change folder, write it into a file or hand it to a process that starts elsewhere. Do
+not change folder yourself: every relative path resolved after the change — in your
+command, and in what runs beside it in the same process — is taken from the wrong
+folder. QuNex itself changes folder in one place only. The rule is on
+[Invocation](Invocation), rule 11.
+
 # Declaring parameters
 
 This is where extensions most often go subtly wrong, because two separate declarations

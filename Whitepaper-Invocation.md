@@ -88,12 +88,16 @@ read:
 
 ``` python
 def gmri_commands(self) -> List[str]:
-    # every registered command except run_turnkey, which keeps its own path
-    return [c.name for c in self.iter() if c.name not in ("run_turnkey",)]
+    # every registered command, under its name and under every alias it declares
+    return [token for c in self.iter() for token in (c.name,) + c.aliases]
 ```
 
-So the front end forwards every command of every language — Python, MATLAB and
-Bash alike — with `run_turnkey` as the single exception it handles itself.
+So the front end forwards every registered command of every language — Python,
+MATLAB and Bash alike. The one command it runs itself is `auto_ptx`, which is not
+registered and has no script of its own. Even that one is placed by the rule
+every run is placed by: `bin/qunex.sh` asks `gmri log_folder --command=auto_ptx
+…` for the run's log folder (section 6), keeps the run's comlogs and run scripts
+there, and hands a scheduled job's output to `gmri schedule` with that folder.
 
 ## `gmri` — the dispatcher
 
@@ -101,7 +105,14 @@ Bash alike — with `run_turnkey` as the single exception it handles itself.
 program with no `.py` extension, and it can be called directly:
 `gmri hcp_pre_freesurfer --batchfile=…` does exactly what `qunex
 hcp_pre_freesurfer --batchfile=…` does. Its `main()` parses the command line into
-a dictionary, and `runCommand(command, args)` does everything else.
+a dictionary, and `runCommand(command, args)` does everything else. One call is
+not a command: `gmri log_folder --command=<command> [<parameters>]` prints the
+folder a run of that command would log in (`placement.print_log_folder`), for a
+front end that runs a command itself; `gmri log_folder --help` prints that
+function's docstring as its usage. `gmri` run with no arguments prints the
+general usage, which ends with a short account of where relative paths are
+taken from and where the logs go, the same text `bin/qunex.sh`'s `show_usage`
+prints.
 
 The parse is deliberately plain — `--key=value` becomes `args["key"] = "value"`,
 and a bare `--flag` becomes `args["flag"] = True`:
@@ -162,9 +173,9 @@ def is_batchfile_path(sessions):
 So a batch file that is not called `*.txt` is recognised, and a session id that
 happens to contain `.txt` is not mistaken for a file.
 
-The remap of `--sessions=<batch file>` is a warning rather than an error because
-`run_turnkey.sh` hard-codes that spelling in its internal calls. One constant
-governs it:
+The remap of `--sessions=<batch file>` is a warning rather than an error, for the
+user scripts and recipes that still carry that spelling; nothing in the tree uses
+it any more. One constant governs it:
 
 ``` python
 # set to True to make the legacy spelling an error; that is the whole change
@@ -187,8 +198,9 @@ suite.
 
 The reason is `bin/qunex_container`, which cannot import QuNex at all (it runs on
 the login node, outside the container) and therefore carries a **spliced copy** of
-this file. `python/tests/test_batch_io.py` holds the module to the standard
-library, so the rule cannot quietly lapse.
+this file, beside one of `general/folders.py` (section 11).
+`python/tests/test_batch_io.py` holds the module to the standard library, so the
+rule cannot quietly lapse.
 
 ## What it provides
 
@@ -200,6 +212,13 @@ library, so the rule cannot quietly lapse.
 | `resolve(batchfile, sessions, filter, sessionsfolder)` | reads the source and selects within it — the two above, in one call |
 | `SessionList` | the list of session dictionaries, with the filtering and grouping methods |
 | `BatchError` | an unreadable or absent file, or a malformed filter |
+| `run_path(path, base=None)` | a path a run is given, made absolute: `~` and variables expanded, a relative one taken from `base` — the study — or the current folder |
+| `anchor_command_line(args, command=None, study=None)` | the command line with what is read before the study is known made absolute (section 6) |
+| `CREATES_STUDY`, `LIST_FILE`, `READ_EARLY` | the commands whose `--studyfolder` is the study they create; the shape of a `--sessions` that names a `.list` file; the files read early, `batchfile` and `recipe_file` |
+| `unset_patterns`, `is_unset`, `without_unset` | what `--unset_batch_header_parameters` and `--unset_batch_session_parameters` take out; `commands_support` re-exports them |
+
+The last four rows are here, rather than with the rest of the dispatch, because the
+container launcher does the same jobs on the host before the run starts.
 
 `resolve` is the whole of the "which sessions" logic in one readable function:
 
@@ -214,7 +233,7 @@ if batchfile and batchfile.strip():
 
 # a *.list file may also arrive through --sessions: it is the source of the
 # sessions when there is no batch file, and selects within one when there is
-if sessions and re.match(r"^\s*\S+\.list\s*$", sessions):
+if sessions and LIST_FILE.match(sessions):
     ...
 
 # finally, narrow by the session specification and the filter
@@ -421,10 +440,23 @@ at or above the current folder (the first carrying a `.qunexstudy` or
 the source `default`, so a study folder nobody named is never filled into a
 command as if somebody had — `create_study` takes the folder it creates.
 
+Before any of that, right after the variable expansion and before `stated` is
+captured, `_absolute_folders` makes the stated folders absolute with
+`bio.run_path`, `~` and variables expanded: the study is taken from the current
+folder, and a sessions folder from the study any tier names, else from the
+current folder. So a relative sessions folder named with a study is in that
+study, whichever tiers the two came from, and `stated` holds the absolute folders
+as well. A blank value — `''`, or nothing but spaces, as from a variable that
+expanded to nothing — names nothing, and leaves the folder a lower tier names. A folder given as a bare flag is an `Invalid parameter value!`
+error.
+
 From here on both are absolute, and a processing command reads them as they are.
 It never derives one from the other: the study's other folders come from
 `general/folders.py`, as `gf.subjects_folder(options["studyfolder"])` and
-`gf.processing_folder(options["studyfolder"])`.
+`gf.processing_folder(options["studyfolder"])`. Every other class gets them the
+same way: `placement.hand_on_folders` replaces the folders the command line
+named with the settled ones, so a script, a MATLAB call or a utility is handed
+absolute folders, whatever the user typed.
 
 ## How a recipe's tier crosses a process boundary
 
@@ -451,12 +483,17 @@ still names itself.
 
 # 6. The order inside `runCommand`
 
-The sequence matters, and one part of it is not obvious: **the batch file can name
-a different study**, and the study is what the logging settings and the log folder
-are read from. So the sessions and the merge have to be settled before anything is
-logged.
+The sequence matters, and one part of it is not obvious: **the batch file and a
+recipe file can name a different study**, and the study is what the folder
+relative paths are taken from, the logging settings and the log folder are read
+from. So the sessions and the merge have to be settled, and the run placed,
+before anything is logged; and the run is placed in the folder it was started
+in, before it enters its study.
 
-`gmri.runCommand` runs in this order:
+`gmri.runCommand` is a wrapper: it notes the folder it was started in, calls
+`_run_command(command, args, start)`, and changes back to that folder however
+the call ends, so a caller in the same process — a test, a script that imports
+`gmri` — is never left in a study. `_run_command` runs in this order:
 
 ``` python
 # 1. deprecated command names and deprecated parameters, including the
@@ -464,16 +501,22 @@ logged.
 command = gcs.check_deprecated_commands(command)
 args = gcs.check_deprecated_parameters(args, command)
 
-# 2. a first answer for the study, sessions and log folders, from the
-#    command line: --sessionsfolder, else <studyfolder>/sessions
-folders = gc.deduce_folders(args, command, timestamp)
+# 2. what the command line names that is read before the study is known,
+#    made absolute; for run_recipe the recipe file is read here, once
+typed = args
+args, recipe, recipe_named, early_study = gpl.anchor(command, args)
+gpl.warn_read_early(typed, early_study, start)
+
+# 3. a first answer for the sessions folder --sessions are matched in; the
+#    folders a recipe names fill only what the command line leaves unnamed
+folders = gc.deduce_folders({**args, **recipe_named})
 
 qx_command = qx_commands.get(command.strip())
 
-# 3. which sessions, and what the batch file's header states — for a
-#    processing command, and for any command given --sessions or --batchfile.
-#    The sessions' own folders are left as written: the header read here can
-#    still move the sessions folder they are relative to
+# 4. which sessions, and what the batch file's header states, less what the
+#    run unsets from it -- for a processing command, and for any command given
+#    --sessions or --batchfile. The sessions' own folders are left as written:
+#    the header read here can still move the sessions folder they are relative to
 if processing or "sessions" in args or "batchfile" in args:
     if folders["sessionsfolder"] is None:
         folders["sessionsfolder"] = "."
@@ -481,72 +524,115 @@ if processing or "sessions" in args or "batchfile" in args:
         batchfile=args.get("batchfile"), sessions=args.get("sessions"),
         filter=args.get("filter"), sessionsfolder=folders["sessionsfolder"],
         command=command, resolve_folders=False)
+    batch_header, unset_from_header = gpl.without_unset(batch_header, args, command)
 
-# 4. the tiers merged into one dictionary, and the sessions folder derived
-#    from the study folder when no tier names one (section 5)
+# 5. the tiers merged into one dictionary, both folders absolute, and the
+#    sessions folder derived from the study folder when no tier names one
+#    (section 5)
 options, sources, stated = gp.merge_options(command, args, batch_header)
 
-# 5. the parameters a command declares that it was not given (section 7)
+# 6. the parameters a command declares that it was not given (section 7)
 filled, _ = gcs.select_parameters(stated, sources, qx_command)
 filled = {key: value for key, value in filled.items() if key not in args}
 
-# 6. the threads the command may use
+# 7. the settled folders, for everything that is handed the command line
+gpl.hand_on_folders(options, (args, bargs, eargs))
+
+# 8. the threads the command may use
 gcs.set_omp_threads(options)
 
-# 7. the folders again — the header may have moved the study
-if batch_header:
-    folders = gc.deduce_folders({**batch_header, **args}, command, timestamp)
-
-# 8. the sessions' own folders, against the sessions folder the run works on
+# 9. the sessions' own folders, against the sessions folder the run works on
 if sessions:
     gf.resolve_sessions_folders(sessions, options["sessionsfolder"])
 
-# 9. how, and whether, this run is logged — now on the settled study
-log_settings = gl.resolve_logging(command, args, qx_command=qx_command,
-                                  studyfolder=folders["basefolder"], ...)
-gl.set_active(log_settings)
+# 10. where the run is, the folder it takes its relative paths from, where it
+#     logs and how: one call, still in the folder the run was started in
+placement = gpl.place_run(command, args, batch_header, timestamp, qx_command,
+                          recipe=recipe)
 
-# 10. one runlog for the whole invocation, shared by every call it makes
-run = gl.RunContext(command, args, log_settings, folders, timestamp=timestamp)
+# 11. the warnings, and into the study
+moved, workfolder = gpl.work_in_study(command, placement, typed, start,
+                                      scheduled="scheduler" in args)
 
-# 11. the runlog header, and the parameter report (section 8)
+# 12. one runlog for the whole invocation, shared by every call it makes
+gl.set_active(placement.settings)
+run = gl.RunContext(command, args, placement.settings, timestamp=timestamp,
+                    name=placement.name, logfolder=placement.logfolder,
+                    startfolder=start)
+
+# 13. a command that takes a log folder is handed the run's
+if not processing and qx_command.has_arg("logfolder"):
+    bargs["logfolder"] = filled["logfolder"] = run.logfolder
+
+# 14. the runlog header, and the parameter report (section 8)
 ...
 
-# 12. dispatch, by command class (section 9)
+# 15. dispatch, by command class (section 9)
 ```
 
-Step 2 follows the remap so that the folders are deduced from the names in use:
-the logs are filed under the command's current name, and a deprecated
-`--basefolder` or `--subjectsfolder` has become the sessions folder it always
-meant. (`deduce_folders` reads a `basefolder` it is given as a sessions folder
-too. Its own result keeps the key `basefolder` for the *study* folder, which is
-what `resolve_logging` and `RunContext` read.)
+Step 2 is `general/placement.py`'s `anchor`. It takes the study from the current
+folder, and the batch file, a `.list` of sessions and the recipe file from the
+study the command line names, else from the folder a sessions folder it names
+is in, else from the current folder (`bio.anchor_command_line`). A command that
+creates its study (`bio.CREATES_STUDY`) takes all of them from the current
+folder, and `--logstatus`, a file the caller reads, is always taken from there.
+For `run_recipe` it also reads the recipe file's tier of the parameters that
+place a run, once for the run (`recipe.recipe_folders`): when the command line
+names no study, the study the recipe names is the one the batch file, a list of
+sessions and the sessions of the call are found in; when it names a sessions
+folder without a study, that folder is taken from the study the recipe names, as
+`merge_options` takes it from a study the batch file header names, before the
+sessions of the call are matched in it. `warn_read_early` says when
+one of those files, as typed, names something in the start folder and nothing in
+the study, before it is read.
 
-`deduce_folders` puts the study first. The sessions folder is the one stated,
-else the `sessions` folder of the stated study folder. The study folder is the one
-stated, else the folder the sessions folder is in, else the study — the folder
-carrying a `.qunexstudy` (or `.mnapstudy`) marker — that `--logfolder`,
-`--sourcefolder`, `--folder`, `--reference` or the current folder is in. So step
-2 already turns `--studyfolder` into a sessions folder, which step 3 needs: with
-no batch file, `--sessions` is globbed in it.
+Step 3 follows the remap so that the folders are deduced from the names in use:
+a deprecated `--basefolder` or `--subjectsfolder` has become the sessions folder
+it always meant. `deduce_folders(args)` returns `basefolder` (the study),
+`known`, `sessionsfolder` and `stated`. The sessions folder is the one stated —
+a relative one named together with a study taken from that study — else the
+`sessions` folder of the stated study folder. So step 3 already turns
+`--studyfolder` into a sessions folder, which step 4 needs: with no batch file,
+`--sessions` is globbed in it.
 
-Step 7 reads `{**batch_header, **args}` rather than the merged options for the
-same reason `stated` exists: the merged dictionary answers for folders nobody
-named. `options["sessionsfolder"]` is the current folder when nobody named one,
-and `options["studyfolder"]` the study marked at or above it, else the folder
-that is in, so deducing from them would put every run in a study. A header that
-states `studyfolder` or `sessionsfolder` moves the study here, and with it the
-log folder.
+Step 4 filters the header before anything reads it, twice around the
+deprecated-name remap (`placement.without_unset`; see *Narrowing to what a command
+accepts* in [Invocation](Invocation)): the folders and the log folder a header names place
+the run, and a parameter the run unsets is not to be taken for that either.
 
-Step 8 is why step 3 left the sessions' folders alone. They are read against
+Step 9 is why step 4 left the sessions' folders alone. They are read against
 `options["sessionsfolder"]`, which every tier and the study's own `sessions`
 folder have had their say on, and which is also the folder a utility run over
 sessions is handed each of them from (section 9).
 
-`set_omp_threads` at step 6 sets `OMP_NUM_THREADS` to `--omp_threads` if the run
+Step 10 reads the tiers — the command line, the recipe file's tier, the batch
+file header, in that order — rather than the merged options, for the same reason
+`stated` exists: the merged dictionary answers for folders nobody named.
+`options["sessionsfolder"]` is the current folder when nobody named one, and
+`options["studyfolder"]` the study marked at or above it, else the folder that is
+in, so placing the run from them would put every run in a study.
+`gf.run_folders` returns a `Placement`: the `name` the run is filed under
+(`gf.run_name`), its `studyfolder`, whether it is `known` (named, rather than
+found by its marker), its `base` (`gf.path_base`: the known study once it
+exists, unless the command creates it; `None` for the current folder), its
+`logfolder`, and the logging `settings` resolved for that study. A header or a
+recipe file that names a study moves the run here, and with it the log folder
+and the settings.
+
+Step 11 enters `placement.base` with `placement.enter`, the one `os.chdir` in
+QuNex besides the one `runCommand` returns with; `run_recipe` is not entered, as
+each of its steps enters its own study. Before it moves, it warns about a value
+the run was given that names something in the start folder and nothing in the
+study. A known study that does not exist yet leaves the run where it is, with a
+warning, and under `--scheduler` with a second one, saying that each job decides
+again. The banner then carries `relative paths are taken from the study folder:
+<study>` when the run moved, and `---> Logs: <folder>` when the run is logged.
+
+`set_omp_threads` at step 8 sets `OMP_NUM_THREADS` to `--omp_threads` if the run
 states one, and otherwise to the cores this process may run on divided between the
 parallel jobs it was asked for, clamped between one and eight. An environment that
-already states the variable is left alone.
+already states the variable is left alone, and a dry run (`--test`) sets nothing:
+it starts nothing that would read it.
 
 ---
 
@@ -779,12 +865,16 @@ for key, value in args.items():
     # script does — unless the script declares one of them itself
     if key in gcs.extra_parameters and key not in declared:
         continue
+    # and a processing command's comlog parameters are not a script's either
+    if key in PROCESSING_LOG_PARAMETERS and key not in declared:
+        continue
     if value is True:
         arglist.append("--%s" % (key))          # a valueless flag
     else:
-        arglist.append("--%s='%s'" % (key, value))
+        # in single quotes a value is taken as it is, but for an apostrophe
+        arglist.append("--%s='%s'" % (key, str(value).replace("'", "'\\''")))
 
-com = " ".join(["bash", script] + arglist)
+com = " ".join(["bash", shlex.quote(script)] + arglist)
 ```
 
 `--studyfolder` and `--sessionsfolder` are among those run-level parameters, so
@@ -792,7 +882,13 @@ a script is handed them only if its usage documents them, and one that documents
 `--studyfolder` has to parse it. A script that declares `sessionsfolder` is given
 the one derived from the study when the run named only the study, but never the
 current-folder default, so it falls back to `<studyfolder>/sessions` itself when
-it is given no sessions folder.
+it is given no sessions folder. Both arrive absolute, and the script starts in
+the study folder when the run knows it (section 6), so it must not `cd` to find
+the study, and it makes a relative path absolute before it changes folder or
+writes the path into a file, as `run_qc.sh` does for `--outpath`.
+`PROCESSING_LOG_PARAMETERS` are `log`, `logtag` and `comlog_folders`: the
+comlog options of a processing command, which no script reads and several stop
+on.
 
 A Bash script is written for one session, so `gmri` calls it once per session,
 passing the id under the name the script actually reads:
@@ -854,6 +950,33 @@ Under a SLURM job array the split happens the other way round — every job is g
 the whole list and `resolve_sessions` takes this task's share of it, using
 `SLURM_ARRAY_TASK_ID` (section 4).
 
+Every job is handed the run's log folder, exactly once:
+
+``` python
+# a job logs in the run's folder rather than deciding one of its own; the
+# folder already answers for a --logfolder the run was given, relative or legacy
+if run:
+    nopt = [(k, v) for k, v in nopt if k != "logfolder"]
+    nopt.append(("logfolder", run.logfolder))
+```
+
+so each job's runlog and comlogs sit beside the submission's, and its own output,
+both streams, goes to `<run.logfolder>/batchlogs/<scheduler>_<name>[_job<NN>].<timestamp>.log`,
+`<name>` being `run.name` (`run_recipe_<recipe>` for a recipe). A job starts in
+`run.startfolder`, the folder the run was started from rather than the study it
+entered, or in `--scheduler_workdir`: the job script begins with `cd <folder> ||`
+on every scheduler, as PBS and GridEngine would start it in the home folder. So
+the job runs the command line again from where the user ran it, and decides its
+study, and where it takes relative paths from, again; the study, the sessions
+folder and the batch file it is handed are already absolute (`hand_on_folders`).
+A study the run knows from the batch file header is handed on as well
+(`placement.for_jobs`): a job started in `--scheduler_workdir` would otherwise
+read a relative one again from there. Not for `run_recipe`, whose command line
+overrides what each step states: its job reads the recipe file's study again
+where it starts.
+A dry run — `--test`, or a `--run` other than `run` — submits nothing and creates
+no `batchlogs`: it records `test, not submitted: <job>` with the job's command.
+
 ## Through a recipe
 
 A recipe step re-enters at `gmri` rather than at `qunex`: for a command the
@@ -868,18 +991,31 @@ and `run_recipe` passes it on to the `gmri` call of every step. Narrowing a step
 to what its command declares leaves the run-level parameters in place; a Python
 utility that cannot be run over sessions keeps few of them, but `studyfolder` is
 one. `gmri` then derives the step's sessions folder from it and hands it to the
-command as section 7 describes; the step logs into the folder `run_recipe` names
-with `--logfolder`, its own. `run_recipe` deduces its own study, and so that log
-folder, from the same parameters: `studyfolder`, else the folder a named
-`sessionsfolder` is in.
+command as section 7 describes.
 
-Not when `run_recipe` is itself given `--batchfile` or `--sessions`. `gmri` then
-runs it over the sessions: it builds the `RunContext` from the command line and
-the batch file header before the recipe file is read, and passes that run's log
-folder in as `logfolder`, which outranks the study the recipe names. The logs
-land in a study only when it is named on the command line (or found above the
-current folder), in a folder named `<timestamp>_run_recipe`, without the recipe
-name.
+Where a recipe logs is decided once, at the front door. `placement.anchor` reads
+the recipe file's tier of the parameters that place a run (`recipe.recipe_folders`,
+once for the run), and `place_run` places the run with the tiers `[command line,
+recipe file, batch file header]`, whether or not `run_recipe` is given
+`--batchfile` or `--sessions`. Called over sessions, every recipe run `gmri`
+starts is handed the run's folder and logging settings; called once, it is
+handed them as well, and `run_recipe` called on its own — from python, not
+through `gmri` — places itself with the same `gf.run_folders` call, from its
+call and its recipe file. Every step is handed the run's folder with
+`--logfolder` (under `layout: nested`, a numbered folder of its own inside it)
+and a status record of its own, `status/<NN>_<step>-<timestamp>.yaml`, stamped
+with the recipe run, so the recipes of one call over sessions do not overwrite
+each other's. The run-wide `logfolder` and `logstatus` are never inherited by a
+step as parameters; only a `logfolder` written against a step sends that step
+elsewhere.
+
+A step starts in the folder `run_recipe` was started in — `run_recipe` itself is
+never entered — and the step's own `gmri` enters the study the step works in:
+the one named on the command line, else the step's own, else the recipe's. An
+external step is found and run in the recipe's study, or in the folder
+`run_recipe` was started in while that study does not exist yet
+(`gf.study_exists`: a study holding nothing but the recipe's own logs does not
+count), as before the recipe's `create_study` step.
 
 ---
 
@@ -887,16 +1023,17 @@ name.
 
 `bin/qunex_container` runs on the login node, outside the container, in the host
 Python. It reads `--batchfile`, `--sessions` and `--filter` to work out **how many
-jobs to submit and which sessions go in each**. `--batchfile` and `--filter` are
-passed on to the command unchanged; `--sessions` is replaced by each job's share
-of the ids it selected, or passed on as given when it selected none:
+jobs to submit and which sessions go in each**. `--batchfile` is passed on to the
+command absolute and `--filter` unchanged; `--sessions` is replaced by each job's
+share of the ids it selected, or passed on as given when it selected none:
 
 ``` python
-# the launcher decides the job sizing from these...
-slist, _ = resolve(batchfile=batchfile,
-                   sessions=sessions if batchfile else expand_session_globs(sessions, glob_folder),
-                   filter=batchfilter,
-                   sessionsfolder=glob_folder if batchfile else None)
+# the launcher decides the job sizing from these, and keeps the header, which
+# places the run (below)...
+slist, header = resolve(batchfile=batchfile,
+                        sessions=sessions if batchfile else expand_session_globs(sessions, glob_folder),
+                        filter=batchfilter,
+                        sessionsfolder=glob_folder if batchfile else None)
 
 # ...and the command inside the container gets each job's share
 if batchfile is not None:
@@ -909,32 +1046,85 @@ if batchfilter is not None:
     qx_command += f'--filter="{batchfilter}" '
 ```
 
-`glob_folder` is `--sessionsfolder`, else the `sessions` folder of `--studyfolder`,
-as inside the container, and both folders are passed on as they were given. With
-a batch file the sessions are matched there as before. Without one a plain id is
+Before it reads anything, `host_anchor` makes the command line's paths absolute as
+`gmri` does (`anchor_command_line`, section 6): the study from the folder the
+launcher is run from, and the batch file, a `.list` of sessions and the recipe
+file from the study the command line names, else from the folder a sessions
+folder it names is in — for `run_recipe` also from the study the recipe names —
+else from the launch folder; for `run_recipe` a sessions folder named without a
+study is taken from the study the recipe names, as `gmri` takes it. The
+deprecated folder names are remapped first.
+The anchored values are what the launcher reads and what it hands the command,
+so the command in the container is given the study, the sessions folder, the
+batch file, a list and the recipe file absolute. Its own options — the image in
+`--container`, `--script`, `--bind` (`anchored_binds`, which leaves a bare Docker
+volume name alone) and `--cuda_path` — are taken from the launch folder too.
+Each job script changes into the launch folder after sourcing the QuNex
+environment (`cd <folder> 2>/dev/null ||` a warning naming the folder the command
+starts in instead), so the command starts where the user ran the launcher, as it
+would outside the container, when the container can see that folder.
+
+`glob_folder` is the sessions folder of those anchored folders —
+`sessions_folder(studyfolder, sessionsfolder, default=None)`, under any of its
+names, or of the folders the recipe names — as inside the container. With a
+batch file the sessions are matched there as before. Without one a plain id is
 kept as it is and only a glob (`*`, `?`, `[...]`) is expanded against the folder,
 so a session whose folder does not exist yet still gets its job; an `import_*`
 command's `--sessions` is never matched, as it names sessions to create or
-patterns over the inbox. The launcher places its own logs the same way
-(`run_logs_folder`): in `--logfolder` when one is given, else in the logs of the
-study the run names, else in those of the study its sessions folder is in.
+patterns over the inbox.
 
-Because it cannot import QuNex, it carries a copy of `batch_io.py` spliced into a
-generated region of the file:
+The run's log folder is decided on the host, by the rule every run is placed by:
 
 ``` python
-# --- BEGIN GENERATED from general/batch_io.py — do not edit; run `qunex build_qx_container` ---
+# the batch file header less what the run unsets from it, as QuNex takes it
+patterns = unset_patterns(cargs.get(UNSET_BATCH_HEADER))
+header, _ = without_unset(header or {}, patterns)
+header, _ = without_unset(_canonical(header), patterns)
+
+return run_folders(
+    run_name(command, cargs),        # the script's name for a --script run
+    [cargs, recipe, header],         # command line, recipe file, batch file header
+    timestamp,
+    settings=host_settings,          # the user's and the study's qunex_settings.yaml
+    creating=command in CREATES_STUDY,
+)
+```
+
+`host_placement` reads the YAML files with PyYAML, which the host python may not
+have: `_read_yaml` then warns about a file that states something that places a
+run, and the run is placed without it. A recipe's `{{$VAR}}` labels are resolved
+from the launcher's environment and from what the `export` statements of
+`--bash_post` set inside the container, as far as the host can tell
+(`bash_post_exports`: literal values, `$NAME`, `${NAME}` and a leading `~`, in
+statements that surely run in the shell that runs the command); a label it can
+not resolve is warned about and does not place the run. The launcher prints the
+folder as `---> Logs: <folder>`, creates its `batchlogs`, and hands the folder to
+every job's command with exactly one `--logfolder`. Its own files are in
+`batchlogs`: each job's container script,
+`qunex_container_command_<timestamp>_<job>.sh`, and with `--scheduler` the script
+submitted for each job and the job's output, both streams,
+`<scheduler>_<name>[_job<NN>].<timestamp>.sh` and `.log`. Nothing goes to
+`~/qunex` any more.
+
+Because it cannot import QuNex, it carries copies of `batch_io.py` and
+`folders.py` spliced into one generated region of the file:
+
+``` python
+# --- BEGIN GENERATED from general/batch_io.py and general/folders.py — do not edit; run `qunex build_qx_container` ---
 ...
 # --- END GENERATED ---
 ```
 
 `qunex build_qx_container` (`python/qx_container_build.py`) performs the splice,
-and the result is committed, exactly as `qx_commands.yaml` is.
-`python/tests/test_container_drift.py` fails if the copy drifts from the source or
-is edited by hand.
+merging the imports of both modules into the launcher's own import block, and the
+result is committed, exactly as `qx_commands.yaml` is.
+`python/tests/test_container_drift.py` fails if the copy drifts from the sources
+or is edited by hand, if either module imports anything beyond the standard
+library, and if a name is defined in two of the modules and the launcher's own
+code. `general/placement.py` is not spliced: the launcher never changes folder.
 
-**If you change `batch_io.py`, run `qunex build_qx_container` and commit the
-result.**
+**If you change `batch_io.py` or `folders.py`, run `qunex build_qx_container`
+and commit the result.**
 
 The same selection is available as a command of its own. `qunex list_sessions`
 (an alias, `get_sessions_for_slurm_array`, keeps its older name working) prints
@@ -949,7 +1139,7 @@ job arrays from a shell script.
 # 12. What a command author has to do
 
 Most of this machinery needs nothing from you. A registered command receives its
-parameters, its sessions and its banner without asking. Six things are worth
+parameters, its sessions and its banner without asking. Seven things are worth
 knowing.
 
 **Declare `batchfile` if the command should see the study's parameters.** A
@@ -989,11 +1179,23 @@ an `os.path.abspath`. A command that reads a session file itself, rather than
 through `resolve_sessions`, resolves the record with
 `gf.resolve_session_folders(record, session_folder)`.
 
+**Take a user's relative path from the current folder.** The command runs in its
+study when the run knows it (section 6), so a relative path the user gives is
+resolved against the current folder and nothing else: never
+`os.path.join(studyfolder, <path>)`, never `dirname(sessionsfolder)`. Make a path
+absolute before changing folder, writing it into a file (a scene, a symlink, a
+queued script) or handing it to a process that starts elsewhere. Do not change
+folder yourself: `placement.enter` is the one place that does, and
+`tests/test_relative_paths_runs.py` fails on any other `os.chdir`. A Bash script
+does not `cd` to find its study either.
+
 If you are adding a new dispatch path, one rule governs the ordering: **the batch
-file can name a different study**, so the sessions and the merge come before
-`resolve_logging`, the folders are deduced again after the header has been read,
-and the sessions' own folders are resolved only then, against the merged sessions
-folder.
+file and a recipe file can name a different study**, so the command line is
+anchored before anything is read, the sessions and the merge come before the run
+is placed, the sessions' own folders are resolved against the merged sessions
+folder, and the run is placed by `place_run` — from the tiers, in the folder it
+was started in — before it enters its study and before anything is logged. Go
+through `runCommand`, which returns to the folder the run was started in.
 
 ---
 
@@ -1001,13 +1203,19 @@ folder.
 
 * **One parser.** `batch_io` reads batch files; `gc.resolve_sessions` is how
   QuNex code calls it. Do not write a second reader, in any language.
-* **`batch_io` stays a leaf.** Standard library only. A test enforces it, and the
-  container depends on it.
+* **`batch_io` and `folders` stay leaves.** Standard library only, and neither
+  imports the other. Tests enforce it, and the container depends on it.
 * **Three parameters, canonical meanings.** `--batchfile` is a path,
   `--sessions` selects by id or glob, `--filter` selects by key and value.
 * **The study folder first.** The sessions folder is `<studyfolder>/sessions`
   unless one is named, and a named one always wins. `merge_options` settles both
-  into `options`; a command reads them and derives neither.
+  into `options`, absolute; a command reads them and derives neither.
+* **A run works in its study.** A run that knows its study takes every relative
+  path from it, because `gmri` enters it; `placement.enter` is the only
+  `chdir`, and `runCommand` changes back.
+* **A run is placed once.** `gf.run_folders` decides the study, the folder
+  relative paths are taken from and the log folder, for every entry point;
+  everything the run starts is handed `--logfolder`.
 * **A session's folders are relative to it.** `batch_io` returns them as
   written, `resolve_sessions` and `gf` resolve them against
   `<sessionsfolder>/<session id>`, and `gf.session_relative` writes them.
@@ -1023,5 +1231,5 @@ folder.
 * **Match with globs.** `*`, `?`, `[abc]` — everywhere, for every entry point.
 * **A run says where its values came from.** `report_parameters` writes the table
   before the command runs, to the console and to the logs.
-* **Rebuild the container after touching `batch_io.py`.** `qunex
-  build_qx_container`, then commit.
+* **Rebuild the container after touching `batch_io.py` or `folders.py`.**
+  `qunex build_qx_container`, then commit.

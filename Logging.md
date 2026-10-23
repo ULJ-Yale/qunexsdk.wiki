@@ -14,9 +14,11 @@ and every setting — see
 
 **There are two logs.** The **runlog** is QuNex's account of one invocation:
 the call that was made, each session's report, and a closing manifest. One
-`qunex` call leaves one of them, named `Log-<command>-<timestamp>.log`. A
-**comlog** is the record of one external call — FSL, FreeSurfer, MATLAB — holding
-the tool's raw output together with the report lines recorded while it ran.
+`qunex` call leaves one of them in the run's log folder, named
+`Log-<name>-<timestamp>.log`, `<name>` being the command, or
+`run_recipe_<recipe>` for a recipe. A **comlog** is the record of one external
+call — FSL, FreeSurfer, MATLAB — holding the tool's raw output together with the
+report lines recorded while it ran.
 
 **A command reports into a log object.** It builds a `SessionLog` or is handed a
 `ReportLog`, and records lines on it as it works. The object holds the report
@@ -30,10 +32,10 @@ go with it.
 count decides how the session is reported, what the run's manifest says, and the
 exit status of the process.
 
-**The log package is a leaf.** `general/log` imports `general.exceptions` and
-`general.parsing` and nothing else from the tree. So the helpers that run
-commands and check files live in `processing/core.py` and `general/core.py`, and
-take the log as a trailing keyword argument.
+**The log package is a leaf.** `general/log` imports `general.exceptions`,
+`general.folders` and `general.parsing` and nothing else from the tree. So the
+helpers that run commands and check files live in `processing/core.py` and
+`general/core.py`, and take the log as a trailing keyword argument.
 
 # The shape of a command
 

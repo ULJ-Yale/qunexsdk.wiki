@@ -1249,8 +1249,10 @@ qunex example_hello --example_name="QuNex" --example_times="2"
      example_times   command line   2
      ------------------------------------
 
+---> Logs: /home/user/qunex_logs/2026-08-21_16.25.07.512345_example_hello
+
 started running example_hello at 2026-08-21 16:25:07, track progress in
-/home/user/qunex_logs/2026-08-21_16.25.07_example_hello/comlogs/tmp_example_hello_....log
+/home/user/qunex_logs/2026-08-21_16.25.07.512345_example_hello/comlogs/tmp_example_hello_....log
 call: gmri example_hello example_name="QuNex" example_times="2"
 -----------------------------------------
 Hello, QuNex!
@@ -1263,8 +1265,9 @@ Finished at 2026-08-21 16:25:07
 ```
 
 Everything around your two lines of output — the line naming the extension the command
-came from, the call echo, the parameter table with the origin of each value, the comlog,
-the closing status — is what the command inherited by being a QuNex command. None of it
+came from, the call echo, the parameter table with the origin of each value, the log
+folder, the comlog, the closing status — is what the command inherited by being a QuNex
+command. The run names no study, so it logs outside one, in `~/qunex_logs`. None of it
 is in the extension's code.
 
 ## Run a processing command
@@ -1290,6 +1293,8 @@ qunex example_greet_sessions \
      overwrite          default        False
      sessionsfolder     command line   /data/study/sessions
      ---------------------------------------
+
+---> Logs: /data/study/logs/2026-08-21_16.25.51.093117_example_greet_sessions
 
 Starting multiprocessing sessions in s01,s02 with a pool of 1 concurrent processes
 

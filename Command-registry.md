@@ -165,6 +165,16 @@ Three practical consequences:
   has to parse it, and to take `<studyfolder>/sessions` as its sessions folder when it is
   given none: QuNex hands it a sessions folder derived from the study, but never the
   current-folder default.
+* **A script starts in the study folder.** When the run knows its study, the script is
+  started in the study folder, with `--studyfolder` and `--sessionsfolder` absolute, so it
+  must not `cd` to find the study. A relative path the user gives it is meant from there:
+  the script makes it absolute before it changes folder or writes it into a file, as
+  `run_qc.sh` does for `--outpath`, and its usage says such a parameter is "an absolute
+  path, or one relative to the study folder":
+
+  ```bash
+  case "${OutPath}" in /*) ;; *) OutPath="$(pwd)/${OutPath}" ;; esac
+  ```
 
 The tiers, the narrowing and the per-run provenance report are described on the
 [Invocation](Invocation) page.
