@@ -94,10 +94,16 @@ def gmri_commands(self) -> List[str]:
 
 So the front end forwards every registered command of every language — Python,
 MATLAB and Bash alike. The one command it runs itself is `auto_ptx`, which is not
-registered and has no script of its own. Even that one is placed by the rule
+registered: `auto_ptx()` in `bin/qunex.sh` runs the autoPtx scripts in
+`bash/qx_utilities/diffusion_tractography_dense/auto_ptx_hcp_extended` (or the
+folder `AutoPtxFolder` names) on each session's `hcp` folder, with the protocols
+from `qx_library/etc/auto_ptx`. Even that one is placed by the rule
 every run is placed by: `bin/qunex.sh` asks `gmri log_folder --command=auto_ptx
-…` for the run's log folder (section 6), keeps the run's comlogs and run scripts
-there, and hands a scheduled job's output to `gmri schedule` with that folder.
+…` for the run's log folder (section 6), with the folders, the batch file (taken
+from the study, as `gmri` takes it), `--unset_batch_header_parameters` and
+`--logfolder` it was given, prints it as `---> Logs: <folder>`, keeps the run's
+comlogs and run scripts there, and hands a scheduled job's output to `gmri
+schedule` with that folder.
 
 ## `gmri` — the dispatcher
 
@@ -505,7 +511,8 @@ args = gcs.check_deprecated_parameters(args, command)
 #    made absolute; for run_recipe the recipe file is read here, once
 typed = args
 args, recipe, recipe_named, early_study = gpl.anchor(command, args)
-gpl.warn_read_early(typed, early_study, start)
+placement_notes = []   # the warnings said before the runlog exists, for it
+gpl.warn_read_early(typed, early_study, start, placement_notes)
 
 # 3. a first answer for the sessions folder --sessions are matched in; the
 #    folders a recipe names fill only what the command line leaves unnamed
@@ -552,7 +559,8 @@ placement = gpl.place_run(command, args, batch_header, timestamp, qx_command,
 
 # 11. the warnings, and into the study
 moved, workfolder = gpl.work_in_study(command, placement, typed, start,
-                                      scheduled="scheduler" in args)
+                                      scheduled="scheduler" in args,
+                                      notes=placement_notes)
 
 # 12. one runlog for the whole invocation, shared by every call it makes
 gl.set_active(placement.settings)
@@ -564,7 +572,7 @@ run = gl.RunContext(command, args, placement.settings, timestamp=timestamp,
 if not processing and qx_command.has_arg("logfolder"):
     bargs["logfolder"] = filled["logfolder"] = run.logfolder
 
-# 14. the runlog header, and the parameter report (section 8)
+# 14. the runlog header, the placement warnings, and the parameter report (section 8)
 ...
 
 # 15. dispatch, by command class (section 9)
@@ -584,7 +592,9 @@ folder without a study, that folder is taken from the study the recipe names, as
 `merge_options` takes it from a study the batch file header names, before the
 sessions of the call are matched in it. `warn_read_early` says when
 one of those files, as typed, names something in the start folder and nothing in
-the study, before it is read.
+the study, before it is read. Its warnings, and those of step 11, go to stderr, as the
+runlog does not exist yet, and are collected in `placement_notes`, which step 14
+writes into the runlog after its header.
 
 Step 3 follows the remap so that the folders are deduced from the names in use:
 a deprecated `--basefolder` or `--subjectsfolder` has become the sessions folder
@@ -632,7 +642,12 @@ again. The banner then carries `relative paths are taken from the study folder:
 states one, and otherwise to the cores this process may run on divided between the
 parallel jobs it was asked for, clamped between one and eight. An environment that
 already states the variable is left alone, and a dry run (`--test`) sets nothing:
-it starts nothing that would read it.
+it starts nothing that would read it. `bin/qunex.sh` exports the same value the same
+way before it hands over, and skips it for a dry run (`--test`, or `--run` other
+than `run`) as well, so the two entry points hand a command the same environment.
+`gmri` honours a dry run of a bash or MATLAB command itself, as none of them reads
+`--test`: it reports the call it would make, `test, not run: <call>`, records
+`test, not run` as its status and starts nothing.
 
 ---
 
@@ -1095,16 +1110,21 @@ have: `_read_yaml` then warns about a file that states something that places a
 run, and the run is placed without it. A recipe's `{{$VAR}}` labels are resolved
 from the launcher's environment and from what the `export` statements of
 `--bash_post` set inside the container, as far as the host can tell
-(`bash_post_exports`: literal values, `$NAME`, `${NAME}` and a leading `~`, in
-statements that surely run in the shell that runs the command); a label it can
-not resolve is warned about and does not place the run. The launcher prints the
+(`batch_io.bash_post_exports`: literal values, `$NAME`, `${NAME}` and a leading
+`~`, in statements that surely run in the shell that runs the command); a label
+it can not resolve is warned about and does not place the run. `gmri` reads a
+scheduled run's `--bash` the same way (`placement.run_environment`), so the two
+entry points place one recipe alike. The launcher prints the
 folder as `---> Logs: <folder>`, creates its `batchlogs`, and hands the folder to
 every job's command with exactly one `--logfolder`. Its own files are in
 `batchlogs`: each job's container script,
 `qunex_container_command_<timestamp>_<job>.sh`, and with `--scheduler` the script
 submitted for each job and the job's output, both streams,
-`<scheduler>_<name>[_job<NN>].<timestamp>.sh` and `.log`. Nothing goes to
-`~/qunex` any more.
+`<scheduler>_<name>[_job<NN>].<timestamp>.sh` and `.log`. A submitted job script
+changes into the folder the launcher was run from before it starts the container
+(`schedule(..., workdir=invoked_from)`), as `gmri`'s jobs do, so that Apptainer
+binds that folder rather than the home folder a PBS or GridEngine job starts in.
+Nothing goes to `~/qunex` any more.
 
 Because it cannot import QuNex, it carries copies of `batch_io.py` and
 `folders.py` spliced into one generated region of the file:

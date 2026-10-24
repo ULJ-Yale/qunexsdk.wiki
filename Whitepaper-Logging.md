@@ -390,6 +390,10 @@ Six clauses, all of them small:
    `pc.combined_comlog`, and under `--test` it opens none.
 6. **It honours `--test`** by reporting what it would do and touching nothing:
    no file written, linked, copied or removed, and no environment variable set.
+   The one exception is not the command's: `extensions.register_extension_paths`
+   names each extension's folders (`<EXT>PATH`, `<EXT>LIB`, `<EXT>BIN`, `PATH`)
+   when QuNex is imported, before `--test` is read, the same for a run and a
+   dry run, as the environment script does when it is sourced.
 
 When an external call fails, `pc.ExternalFailed` carries the error message
 itself; the context leading up to it is already in the log, so the handler adds
@@ -466,6 +470,15 @@ count, and one `{id, summary, failed}` entry per session — the same triples th
 manifest renders. A relative `--logstatus` is the caller's file: it is taken from
 the folder the run was started in, before the run enters its study, and it is the
 same file whether the run succeeds or fails.
+
+A run handed to a scheduler writes the record when it submits, and its jobs are
+not handed the path: each would write the same file, and the last to finish would
+overwrite the others. `run_through_scheduler` records, for each session, the job
+it was submitted in (`submitted as job <id> (<command>_#<NN>)`, `failed` unknown)
+or, under `--test`, that it was not submitted; what the jobs did is in their own
+runlogs. `qunex_container` does the same for the jobs it submits
+(`submitted (job <NN>)`); the one job it runs on the host is handed the path and
+writes the record itself.
 
 `run_recipe` uses this for every step it runs, which is how a step's outcome
 travels back to the recipe as data. It names each step's record
@@ -937,15 +950,22 @@ session it belongs to.
 
 A few commands keep files beside that. `export_hcp` declares `logfolder`, so
 `gmri` hands it the run's folder, and its mapping record is a comlog there,
-`export_hcp_mapping_<timestamp>.log`; nothing goes to `<study>/processing/logs`,
+`<status>_export_hcp_mapping_<timestamp>.log` (`done_` or `error_`); nothing goes
+to `<study>/processing/logs`,
 and without a run folder no record is written. `hcp_run_qc` keeps its per-call
 comlogs in the run's `comlogs` and makes no `qclog` folder. `run_qc.sh` keeps the
 scene scripts it generates, and their output, beside its QC images in
 `<outpath>/qclog`; its runlog and comlogs are in the run's folder.
-`xnat_upload_download.sh` saves the XNAT project information a download fetches
-in `<studyfolder>/processing/logs/xnatlogs/XNATInfo_<timestamp>`, or in the
-download folder when it is given no study folder; that path is the script's
-own, not the run's log folder.
+`xnat_upload_download.sh`, run on its own rather than through `gmri`, decides
+its run's folder as `bin/qunex.sh` does, with `gmri log_folder
+--command=xnat_upload_download` from the `--studyfolder`, `--sessionsfolder` and
+`--logfolder` it was given, and a download saves the XNAT project information it
+fetches there, in `XNATInfo_<timestamp>` (a folder of its own, as a legacy log
+folder is shared); it writes no runlog or comlog, and nothing to
+`<studyfolder>/processing/logs/xnatlogs` or the download folder.
+`gmri` starts as `python`, so where only `python3` is on `PATH` the script runs
+`gmri` with it, and an interpreter that is missing or can not be run (exit 126/127)
+is reported as such rather than as a fault in the inputs.
 
 The container launcher decides the folder on the host with its spliced copy of
 `folders.py`, from the command line, the recipe file and the batch file header
@@ -1004,7 +1024,7 @@ logging:
 | `--comlog_folders` | `study`, `session`, `hcp`, `<path>`, comma or `\|` separated | where comlogs go, over the settings value |
 | `--keep_comlogs` | bare, or `yes\|no` | protects every comlog of this run |
 | `--runlog_content` | `manifest` \| `full` | as the setting |
-| `--logstatus` | `<path>` | writes the run's outcome as a YAML record for a parent process. A relative path is taken from the folder the run was started in, the caller's |
+| `--logstatus` | `<path>` | writes the run's outcome as a YAML record for a parent process; for a scheduled run, what it submitted, its jobs not being handed the path. A relative path is taken from the folder the run was started in, the caller's |
 
 `--log`, `--logtag` and `--comlog_folders` apply to processing commands: a
 utility rejects them as unknown parameters unless it declares them, and a Bash
