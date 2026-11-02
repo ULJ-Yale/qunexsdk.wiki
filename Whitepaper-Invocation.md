@@ -254,9 +254,9 @@ through `fnmatch.fnmatchcase`, everywhere and for every entry point.
 `--sessions=S1*` selects `S10` and `S11`; `--sessions=S1` selects `S1` and
 nothing else.
 
-A session specification is split on commas, spaces or pipes, so
-`--sessions='S01,S02'`, `--sessions='S01 S02'` and `--sessions='S01|S02'` are the
-same request.
+A session specification is split on commas or spaces, so `--sessions='S01,S02'`
+and `--sessions='S01 S02'` are the same request. A pipe still splits one too, for
+backwards compatibility only: nothing documents or writes it.
 
 ## Filters
 

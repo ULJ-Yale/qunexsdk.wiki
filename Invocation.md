@@ -116,13 +116,13 @@ account.
 `*` for any characters, `?` for one, `[abc]` for one of a set. `--sessions=S1`
 selects `S1` alone; `--sessions='S1*'` selects `S1`, `S10` and `S11`.
 
-**A session specification splits on commas, spaces or pipes**, so these are the
-same request:
+**A session specification splits on commas or spaces**, so these are the same
+request. A pipe still splits one too, for backwards compatibility only: nothing
+documents or writes it.
 
 ``` bash
 --sessions='S01,S02'
 --sessions='S01 S02'
---sessions='S01|S02'
 ```
 
 **A filter joins `<key>:<value>` pairs** with `|` for OR or `&` for AND, one
