@@ -118,7 +118,7 @@ value it returns is for a python caller.
 | `log.blank(n)` | *n* newlines | you want vertical space |
 | `log.rule()` | a full width rule | you are separating one part of the report from the next |
 | `log.raw(text)` | the text as given | tool output, exception text, a line's tail |
-| `log.action(word, msg, run)` | `---> Running msg`, or `---> Test running msg` under `--test` | the verb depends on the run mode |
+| `log.action(word, msg, run)` | `---> Running msg`, or `---> [TEST] Running msg` under `--test` | the verb depends on the run mode |
 | `log.section(title)` | a step, and indents the block | several lines belong under one heading |
 | `log.pipeline_command(cmd)` | a framed block, one flag per line | you are showing the external command |
 | `log.trace(text)` | text for the attached comlog | the text belongs in this call's record, not in the run's report |

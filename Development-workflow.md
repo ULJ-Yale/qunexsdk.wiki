@@ -42,6 +42,22 @@ Now you can use the following commands to edit and review the environment:
 * `qx_showenvs` - to show the available environments,
 * `qx_setenv` - to set the desired environment.
 
+The available environments are listed in `$TOOLS/qunexfeatures/environments.txt`, one per line: the name of the branch and the clone it is in. The clone is either a folder in `$TOOLS` or an absolute path, so a clone can also be outside of `$TOOLS`, for example on a shared volume:
+
+```
+develop qunexdev
+my-feature /opt/mblabdev/qunexfeatures/my-feature
+```
+
+Without `qx_setenv`, set the clone with `QUNEXREPO`, which takes the same two forms, before sourcing the environment:
+
+``` bash
+export QUNEXREPO=/opt/mblabdev/qunexfeatures/my-feature
+source $QUNEXREPO/env/qunex_environment.sh
+```
+
+In code, always use `$QUNEXPATH` for the location of the clone. The environment script sets it from `$TOOLS` and `$QUNEXREPO`; joining the two anywhere else does not work for an absolute `QUNEXREPO`.
+
 # Opening new branches
 
 Branches for new functionalities or fixes are opened by the development lead or senior developers. Branch names need to start with a number and a dash, followed by the branch name. This way branches are automatically linked with issues.

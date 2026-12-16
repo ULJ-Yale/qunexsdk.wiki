@@ -53,7 +53,7 @@ with log.section("preparing the BOLD runs"):  # ---> preparing the BOLD runs
 
 log.action("Running", "FSL feat", options["run"])
 # ---> Running FSL feat
-# ---> Test running FSL feat   (under --test)
+# ---> [TEST] Running FSL feat   (under --test)
 
 log.pipeline_command(command)  # the assembled call, framed, one flag per line
 log.raw(str(errormessage))  # verbatim: a tool's output, an exception's text

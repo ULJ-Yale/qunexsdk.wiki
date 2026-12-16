@@ -130,9 +130,24 @@ WARNING: extensions folder '/data/shared/qx_extensions' does not exist or is not
 The order of the roots matters when the same extension name appears in more than one of
 them: the later root wins. That gives you a way to try a modified copy of a shared
 extension without touching the shared one. The winning copy is used whole — its
-registry, its `python` folder on the Python path, its package folder — and the copy it
-overrides is not used at all, so a command is always listed from and imported from the
-same folder.
+registry, its `python` folder on the Python path, its `bin` and `matlab` folders, its
+package folder — and the copy it overrides is not used at all, so a command is always
+listed from and imported from the same folder, and a script or a function you removed
+from your copy is not found in the other one.
+
+Sourcing the environment follows the same rule, and prints a warning for each copy it
+passes over:
+
+```
+WARNING: extension qx_example is in more than one extensions folder: using '/home/user/qunex_extensions/qx_example', ignoring '/opt/software/qx_extensions/qx_example'.
+```
+
+The winning copy wins before its registry is built, too. Its commands are then not
+available, rather than listed from the copy it overrides, and every QuNex call says so:
+
+```
+WARNING: extension 'example' is taken from /home/user/qunex_extensions/qx_example, which has no command registry and overrides the copy in /opt/software/qx_extensions/qx_example. Its commands are not available until you run: qunex build_qx_extensions --extensions=example
+```
 
 > An older spelling of this variable, `QUNEXEXTENSIONFOLDERS` — without the second `S` —
 > is still read, so an installation that sets it keeps working. It prints a notice

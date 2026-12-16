@@ -128,7 +128,7 @@ form — without any call site changing.
 | `blank(n)` | *n* newlines | you want vertical space between blocks |
 | `rule(before, after, char)` | a full width rule | you are separating one part of the report from the next |
 | `raw(text)` | the text exactly as given | the text is a tool's output, an exception's message, or the tail of a line |
-| `action(word, msg, run)` | `---> Running msg`, or `---> Test running msg` under `--test` | the verb depends on whether this is a real run or a dry run |
+| `action(word, msg, run)` | `---> Running msg`, or `---> [TEST] Running msg` under `--test` | the verb depends on whether this is a real run or a dry run |
 | `section(title)` | a `step`, and indents the block under it | several lines belong under one heading |
 | `pipeline_command(cmd)` | a framed block with one flag per line | you are about to show the external command being run |
 | `trace(text)` | text for the attached comlog | the text belongs in the record of this call, and not in the run's report |
@@ -391,7 +391,8 @@ Six clauses, all of them small:
 6. **It honours `--test`** by reporting what it would do and touching nothing:
    no file written, linked, copied or removed, and no environment variable set.
    The one exception is not the command's: `extensions.register_extension_paths`
-   names each extension's folders (`<EXT>PATH`, `<EXT>LIB`, `<EXT>BIN`, `PATH`)
+   names each extension's folders (`<EXT>PATH`, `<EXT>LIB`, `<EXT>BIN`, `PATH`),
+   and takes those of a copy another one overrides off `PATH` and `MATLABPATH`,
    when QuNex is imported, before `--test` is read, the same for a run and a
    dry run, as the environment script does when it is sourced.
 
@@ -732,7 +733,7 @@ def demo_command(sinfo, options, overwrite=False, thread=0):
 
     # one comlog for the whole command, named after it
     with pc.combined_comlog(log, options, "demo_command", thread=sinfo["id"]):
-        # "Running the demo pipeline", or "Test running …" under --test
+        # "Running the demo pipeline", or "[TEST] Running …" under --test
         log.action("Running", "the demo pipeline", options["run"])
         try:
             pc.run_external_for_file(
@@ -839,7 +840,7 @@ def demo_utility(sourcefolder=None, targetfolder=None, run="run", _log=None):
 
     command = f"dcm2niix -o {targetfolder} {sourcefolder}"
     log.pipeline_command(command, title="Running the conversion via QuNex:")
-    log.action("Running", "the conversion", run)  # "Test running …" when run="test"
+    log.action("Running", "the conversion", run)  # "[TEST] Running …" when run="test"
 
     result = subprocess.run(command, shell=True, capture_output=True, text=True)
     log.raw("\n" + result.stdout)  # the tool's output, verbatim
